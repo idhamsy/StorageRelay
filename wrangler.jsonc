@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "storagerelay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-15",
+  // global_fetch_strictly_public: a remote endpoint on the Worker's own zone goes out over the
+  // public internet (and through Access), never straight to the origin (SSRF hardening).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // ACCESS_TEAM_DOMAIN, ACCESS_AUD and ALLOWED_EMAILS are set in the dashboard after the first
+  // deploy (docs/deploy.md, "Protect it with Cloudflare Access"); without keep_vars every deploy would
+  // delete them.
+  "keep_vars": true,
+  // No <version>-<name>.<subdomain>.workers.dev preview URLs: fewer hostnames for Access to cover.
+  "preview_urls": false,
+  // Subrequests (D1 calls included) are limited per Workflow instance, 10,000 by default; the
+  // engine continues a run in a fresh instance at an estimated 8,000,000 (SUBREQUESTS_PER_INSTANCE).
+  "limits": { "cpu_ms": 300000, "subrequests": 10000000 },
+  // The engine's test seams are compiled out of a deployed Worker (vitest defines it true).
+  "define": { "__STORAGERELAY_TEST_SEAMS__": "false" },
+  // ssh2's Emscripten poly1305 module compiles WebAssembly from bytes when ssh2 loads, which
+  // workerd refuses for a lazily loaded module, and ssh2 waits for it before every connection.
+  // It serves only chacha20-poly1305, which is never offered: the stub resolves without WASM
+  // (vendor/ssh2-poly1305-stub.cjs). Wrangler matches the import path exactly, and only
+  // ssh2/lib/protocol/crypto.js imports "./crypto/poly1305.js".
+  "alias": { "./crypto/poly1305.js": "./vendor/ssh2-poly1305-stub.cjs" },
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "storagerelay",
+      // Placeholder for local preview and tests. The Deploy to Cloudflare button replaces it with
+      // the database it creates; for a manual deploy, paste the id that
+      // `npx wrangler d1 create storagerelay` prints.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Schedules (Task 14): every 5 minutes, start the scheduled backup jobs that are due.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  // Email notifications (optional; docs/notifications.md). Uncomment once a domain of this
+  // account can send: Email Routing on with your address confirmed as a destination address, or
+  // the domain onboarded under Email Sending (any recipient).
+  // Without this line the app works and Settings → Notifications says the binding is missing.
+  // "send_email": [{ "name": "EMAIL" }],
+  "workflows": [
+    {
+      "name": "storagerelay-transfer-run",
+      "binding": "TRANSFER_RUN",
+      "class_name": "TransferRun",
+      // The engine continues a run in a fresh instance after 9,000 steps (STEPS_PER_INSTANCE).
+      "limits": { "steps": 25000 }
+    }
+  ]
+  // Secrets (never in this file): MASTER_KEY, APP_SECRET — each base64 of 32 random bytes.
+  // Vars (dashboard only, kept by keep_vars): ACCESS_TEAM_DOMAIN, ACCESS_AUD, ALLOWED_EMAILS.
+  // Local preview only, in .dev.vars and never here: DEV_BYPASS_ACCESS, ALLOW_LOCAL_HTTP.
+}

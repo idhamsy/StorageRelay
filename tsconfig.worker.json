@@ -1,0 +1,24 @@
+{
+  // Type-checks the Worker (src/) and its workerd tests against the Workers runtime types, plus
+  // the Node-side tests (test/node: the test SFTP server and the checks that read repository
+  // files from disk; @types/node reaches this program through @types/ssh2).
+  // Not a build config: wrangler bundles src/index.ts itself. @storagerelay/crypto types come
+  // from its built declarations (`npm run typecheck` builds packages/crypto first); the library
+  // source targets DOM lib names, which the Workers types do not declare.
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024"],
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"],
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src", "test/worker", "test/fakes", "test/node"]
+}

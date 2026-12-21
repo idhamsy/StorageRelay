@@ -1,0 +1,2639 @@
+/*
+ * StorageRelay: plain CSS. The CSP allows same-origin files only, so fonts are system stacks
+ * (the mockups' Inter / JetBrains Mono are not loaded).
+ *
+ * Design tokens, from the project's design mockups (removed before v0.1.0; in git history):
+ *   --color-*   palette: warm neutrals, teal accent, status colours. Every text pair is
+ *               at least 4.5:1 and every control boundary 3:1, in both themes (`--color-on-*`
+ *               is the text colour on a filled accent/info/danger background).
+ *               --color-border-input is the mockup's subtle button border (buttons are
+ *               identified by their text); text fields use --color-border-field (3:1).
+ *   --chip-*    status chip background / text pairs (ok, warn, info, neutral, danger)
+ *   --radius-*  shapes: card 12px, control 8px, callout 10px, pill
+ *   --font-*    system font stacks and the type scale
+ *   --space-* / --control-height-*  spacing and touch-target sizes
+ */
+
+:root {
+  /* palette */
+  --color-bg: #f6f6f3;
+  --color-surface: #ffffff;
+  --color-surface-muted: #efefea;
+  --color-text: #1b1d1f;
+  --color-text-secondary: #5c6166;
+  --color-text-tertiary: #6b7075;
+  --color-border: #e3e3de;
+  --color-border-input: #d5d5cf;
+  --color-border-field: #8a8a82;
+  --color-border-dashed: #c9c9c2;
+  --color-accent: #0f766e;
+  --color-accent-strong: #0b5a54;
+  --color-accent-soft: #e6f2f0;
+  --color-accent-tint: #f2f8f7;
+  --color-on-accent: #ffffff;
+  --color-ok: #157f3b;
+  --color-ok-strong: #146c32;
+  --color-ok-soft: #e8f5ec;
+  --color-warn: #9a4a08;
+  --color-warn-soft: #fdf3e7;
+  --color-info: #1d4ed8;
+  --color-info-soft: #eaf0fd;
+  --color-on-info: #ffffff;
+  --color-danger: #b42318;
+  --color-danger-soft: #fcebea;
+  --color-on-danger: #ffffff;
+  --color-neutral: #3b4046;
+  --color-neutral-soft: #eef0f2;
+  --color-focus: #0f766e;
+
+  /* status chips */
+  --chip-ok-bg: var(--color-ok-soft);
+  --chip-ok-fg: var(--color-ok);
+  --chip-warn-bg: var(--color-warn-soft);
+  --chip-warn-fg: var(--color-warn);
+  --chip-info-bg: var(--color-info-soft);
+  --chip-info-fg: var(--color-info);
+  --chip-neutral-bg: var(--color-neutral-soft);
+  --chip-neutral-fg: var(--color-neutral);
+  --chip-danger-bg: var(--color-danger-soft);
+  --chip-danger-fg: var(--color-danger);
+
+  /* shape */
+  --radius-card: 12px;
+  --radius-callout: 10px;
+  --radius-control: 8px;
+  --radius-pill: 999px;
+
+  /* type */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-size-title: 26px;
+  --font-size-heading: 16px;
+  --font-size-item: 15px;
+  --font-size-body: 14px;
+  --font-size-label: 13px;
+  --font-size-small: 12px;
+
+  /* spacing and sizes */
+  --space-page-y: 32px;
+  --space-page-x: 40px;
+  --space-gap: 24px;
+  --control-height: 44px;
+  --control-height-sm: 40px;
+  --sidebar-width: 220px;
+
+  color-scheme: light dark;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #121614;
+    --color-surface: #1a1f1d;
+    --color-surface-muted: #222826;
+    --color-text: #e7e9e6;
+    --color-text-secondary: #a5aba8;
+    --color-text-tertiary: #8f9592;
+    --color-border: #2e3532;
+    --color-border-input: #3b4441;
+    --color-border-field: #6b7470;
+    --color-border-dashed: #4a524f;
+    --color-accent: #2fb3a3;
+    --color-accent-strong: #63d2c4;
+    --color-accent-soft: #16302c;
+    --color-accent-tint: #142824;
+    --color-on-accent: #04201c;
+    --color-ok: #57c785;
+    --color-ok-strong: #7bd9a0;
+    --color-ok-soft: #15301f;
+    --color-warn: #eba65f;
+    --color-warn-soft: #3a2a15;
+    --color-info: #8aacf7;
+    --color-info-soft: #1b2741;
+    --color-on-info: #0b1530;
+    --color-danger: #f28b82;
+    --color-danger-soft: #3d1c19;
+    --color-on-danger: #2b0b08;
+    --color-neutral: #c9cecb;
+    --color-neutral-soft: #262c2a;
+    --color-focus: #63d2c4;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0;
+  font-weight: 600;
+}
+
+h1 {
+  font-size: var(--font-size-title);
+}
+
+h2 {
+  font-size: var(--font-size-heading);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+a:hover {
+  color: var(--color-accent-strong);
+}
+
+code,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+h1:focus,
+main:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 10;
+  padding: 8px 12px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-focus);
+  border-radius: var(--radius-control);
+}
+
+.skip-link:focus {
+  top: 8px;
+}
+
+/* ---------------------------------------------------------------- shell */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  padding: 24px 16px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 20px;
+  font-weight: 600;
+  font-size: var(--font-size-item);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--color-text);
+}
+
+.brand-icon {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-link {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.nav-link.active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-weight: 600;
+}
+
+.main {
+  padding: var(--space-page-y) var(--space-page-x) 48px;
+  max-width: 1200px;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+    padding: 12px 16px 8px;
+  }
+
+  .brand {
+    padding: 0 0 8px;
+  }
+
+  .nav-list {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .nav-link {
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
+
+  .main {
+    padding: 20px 16px 32px;
+  }
+}
+
+/* ---------------------------------------------------------------- page bits */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lede,
+.muted {
+  color: var(--color-text-secondary);
+}
+
+.small {
+  font-size: var(--font-size-small);
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.empty {
+  border: 1px dashed var(--color-border-dashed);
+  border-radius: var(--radius-card);
+  padding: 20px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+}
+
+/* aria-live containers stay in the accessibility tree even when empty, or the first announcement is missed */
+.live:empty {
+  margin: 0;
+  padding: 0;
+}
+
+/*
+ * An always-mounted status region inside a flex or grid layout: while empty it is taken out of
+ * the flow (no extra gap) but stays in the accessibility tree, so what appears in it is announced.
+ */
+.status-slot:empty {
+  position: absolute;
+}
+
+.alert {
+  border-radius: var(--radius-callout);
+  padding: 12px 14px;
+}
+
+.alert-error {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.alert-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+/* The accent link colour on warn-soft is not a checked pair; the warning's own colour is, in both themes. */
+.alert-warn a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.alert-ok {
+  background: var(--color-ok-soft);
+  color: var(--color-ok-strong);
+}
+
+.alert:focus {
+  outline: none;
+}
+
+/* The reconnect banner above every page (AttentionBanner): spacing only, the warn alert's colours. */
+.attention-banner {
+  margin-bottom: 20px;
+}
+
+.chip {
+  display: inline-block;
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.chip-ok {
+  background: var(--chip-ok-bg);
+  color: var(--chip-ok-fg);
+}
+
+.chip-warn {
+  background: var(--chip-warn-bg);
+  color: var(--chip-warn-fg);
+}
+
+.chip-info {
+  background: var(--chip-info-bg);
+  color: var(--chip-info-fg);
+}
+
+.chip-neutral {
+  background: var(--chip-neutral-bg);
+  color: var(--chip-neutral-fg);
+}
+
+.chip-danger {
+  background: var(--chip-danger-bg);
+  color: var(--chip-danger-fg);
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.button {
+  font: inherit;
+  font-size: var(--font-size-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border-input);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+/* aria-disabled: looks disabled but keeps the focus (a busy button the user just pressed) */
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.button-primary {
+  min-height: var(--control-height);
+  padding: 0 18px;
+  border: 0;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.button-primary:hover:not(:disabled) {
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent);
+}
+
+.button-outline {
+  min-height: var(--control-height);
+  padding: 0 18px;
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.button-outline:hover:not(:disabled) {
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+}
+
+.button-danger {
+  border: 0;
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-weight: 600;
+}
+
+.button-danger:hover:not(:disabled) {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  filter: brightness(1.08);
+}
+
+.button-quiet-danger {
+  color: var(--color-danger);
+}
+
+.button-small {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: var(--font-size-label);
+}
+
+.link-button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions-end {
+  justify-content: flex-end;
+}
+
+/* ---------------------------------------------------------------- setup checklist */
+
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 820px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.check-current {
+  border: 2px solid var(--color-accent);
+  padding: 17px 19px;
+  align-items: center;
+}
+
+.check-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--color-border-input);
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.check-done .check-icon {
+  background: var(--color-ok);
+  border-color: var(--color-ok);
+  color: var(--color-on-accent);
+}
+
+.check-warn .check-icon {
+  background: var(--color-warn-soft);
+  border-color: var(--color-warn);
+  color: var(--color-warn);
+}
+
+.check-current .check-icon {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.check-body {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.check-title {
+  font-size: var(--font-size-item);
+}
+
+.check-text {
+  font-size: var(--font-size-label);
+  color: var(--color-text-secondary);
+}
+
+.check-text code {
+  color: var(--color-text);
+}
+
+.callout-warn {
+  font-size: var(--font-size-label);
+  color: var(--color-warn);
+  background: var(--color-warn-soft);
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+}
+
+/* ---------------------------------------------------------------- remotes */
+
+.remotes-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gap);
+  align-items: flex-start;
+}
+
+.remote-column {
+  flex: 1 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.remote-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.remote {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 16px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.remote-main {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.remote-name {
+  font-size: var(--font-size-item);
+  overflow-wrap: anywhere;
+}
+
+.remote-location {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.remote-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.remote-note {
+  flex: 1 1 100%;
+  font-size: var(--font-size-label);
+}
+
+.remote-note-failed {
+  color: var(--color-warn);
+}
+
+.remote-note-warn {
+  color: var(--color-danger);
+}
+
+.remote-note-ok {
+  color: var(--color-text-secondary);
+}
+
+.confirm {
+  flex: 1 1 100%;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Google Drive / OneDrive (Plan 3C): the registration guide and its copy fields. */
+.oauth-guide .hint {
+  margin-bottom: 10px;
+}
+
+.oauth-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.oauth-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--font-size-body);
+}
+
+.oauth-step::marker {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.oauth-step-title {
+  font-weight: 600;
+}
+
+.oauth-step-body {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.copy-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.copy-row input[type="text"] {
+  flex: 1 1 220px;
+  min-width: 0;
+  background: var(--color-surface-muted);
+}
+
+.break-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- form */
+
+.remote-form {
+  flex: 1 1 420px;
+  min-width: 0;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.remote-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.type-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.type-chip {
+  font: inherit;
+  font-size: var(--font-size-body);
+  min-height: var(--control-height-sm);
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-input);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.type-chip[aria-pressed="true"] {
+  border: 2px solid var(--color-accent);
+  padding: 0 13px;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+  font-weight: 600;
+}
+
+.type-chip:disabled {
+  cursor: not-allowed;
+}
+
+/* The other types, disabled while editing. */
+.type-chip:disabled:not([aria-pressed="true"]) {
+  opacity: 0.7;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 14px;
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.field > label,
+.field-label {
+  font-size: var(--font-size-label);
+  color: var(--color-text-secondary);
+}
+
+.optional {
+  color: var(--color-text-tertiary);
+}
+
+.hint {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="url"],
+input[type="email"],
+input[type="number"],
+input[type="time"],
+select {
+  font: inherit;
+  font-size: var(--font-size-body);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+select {
+  padding: 0 10px;
+}
+
+input.mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-label);
+}
+
+.field-invalid input,
+.field-invalid select {
+  border-color: var(--color-danger);
+  border-width: 2px;
+  padding: 0 11px;
+}
+
+/* A multi-line field (an SSH private key): same frame as a text input. */
+textarea {
+  font: inherit;
+  font-size: var(--font-size-body);
+  width: 100%;
+  min-height: 8em;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  resize: vertical;
+}
+
+textarea.mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-label);
+}
+
+.field-invalid textarea {
+  border-color: var(--color-danger);
+  border-width: 2px;
+  padding: 7px 11px;
+}
+
+.field-error {
+  color: var(--color-danger);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.field-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: start;
+}
+
+.field-check input {
+  margin: 3px 0 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-accent);
+}
+
+.field-check > label {
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+}
+
+/* aria-disabled: looks disabled but keeps the focus, so its reason (aria-describedby) is read */
+input[type="checkbox"][aria-disabled="true"],
+input[type="checkbox"][aria-disabled="true"] + label {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.field-check .hint,
+.field-check .field-error {
+  grid-column: 2;
+}
+
+.help {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+.preview {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.preview-label {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+.preview-url {
+  font-size: var(--font-size-label);
+}
+
+.placeholder {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.preview.field-invalid {
+  outline: 2px solid var(--color-danger);
+}
+
+.detail-line {
+  font-size: var(--font-size-label);
+  color: var(--color-neutral);
+}
+
+.secret-saved {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: var(--control-height);
+}
+
+/* SFTP host key: fetch, show the fingerprint, compare and confirm (Plan 3B). */
+.hostkey {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-callout);
+  min-width: 0;
+}
+
+.hostkey-invalid {
+  border: 2px solid var(--color-danger);
+  padding: 13px;
+}
+
+.hostkey-title {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.hostkey-live {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hostkey-print {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+}
+
+.hostkey-type {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+.hostkey-value {
+  font-size: var(--font-size-label);
+  color: var(--color-text);
+}
+
+.hostkey-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A fetched key that is not the remote's saved pin: the strongest warning the form has. */
+.hostkey-mismatch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--color-danger);
+  border-radius: var(--radius-callout);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.hostkey-mismatch-title {
+  font-weight: 700;
+}
+
+.hostkey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.run-error-hint {
+  font-size: var(--font-size-label);
+  color: var(--color-text-secondary);
+}
+
+.advanced {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 8px 12px;
+}
+
+.advanced summary {
+  cursor: pointer;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.advanced[open] summary {
+  margin-bottom: 8px;
+}
+
+.advanced .field-check + .field-check {
+  margin-top: 10px;
+}
+
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------------------------------------------------------------- shared bits (Task 16) */
+
+.button-tall {
+  min-height: var(--control-height);
+}
+
+.button-danger-outline {
+  min-height: var(--control-height);
+  padding: 0 18px;
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.button-danger-outline:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.alert-info {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.alert-info a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.chip-accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tone-ok {
+  color: var(--color-ok);
+}
+
+.tone-warn {
+  color: var(--color-warn);
+}
+
+.tone-info {
+  color: var(--color-info);
+}
+
+.tone-danger {
+  color: var(--color-danger);
+}
+
+.tone-neutral {
+  color: var(--color-neutral);
+}
+
+.back-link {
+  font-size: var(--font-size-label);
+  text-decoration: none;
+  align-self: flex-start;
+}
+
+.title-aside {
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.chip-status {
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+/* A run's status chip can be long ("Verified · 1,234 failed files in last run"): on a narrow
+   screen it wraps at its spaces instead of overflowing the Run page's title row or a Runs row
+   (both flex rows that wrap, so a chip that fits stays on one line). The card radius is about half
+   a one-line chip's height, so it still reads as a pill, and a two-line chip gets rounded corners
+   that keep clear of its text. Other chips keep .chip's nowrap. */
+.chip-status,
+.run-row > .chip {
+  white-space: normal;
+  border-radius: var(--radius-card);
+}
+
+.small-lede {
+  font-size: var(--font-size-label);
+}
+
+.page-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.key-fp {
+  color: var(--color-text);
+}
+
+.check-strong {
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A native <progress> (no inline width styles under the CSP). */
+.progress {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--color-info-soft);
+  border-radius: var(--radius-pill);
+}
+
+.progress::-webkit-progress-value {
+  background: var(--color-info);
+  border-radius: var(--radius-pill);
+}
+
+.progress::-moz-progress-bar {
+  background: var(--color-info);
+  border-radius: var(--radius-pill);
+}
+
+.progress-large {
+  height: 10px;
+}
+
+.confirm-panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-callout);
+  background: var(--color-surface-muted);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.crash {
+  max-width: 640px;
+}
+
+.crash-app {
+  padding: var(--space-page-y) 16px;
+  margin: 0 auto;
+}
+
+/* ---------------------------------------------------------------- jobs list */
+
+.summary-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.summary-card {
+  flex: 1 1 180px;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.summary-label,
+.summary-detail {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.summary-value {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.summary-value-warn {
+  color: var(--color-warn);
+}
+
+.job-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The jobs list's Sort select (10.10), at the right above the list. */
+.job-list-sort {
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.job-list-sort select {
+  width: auto;
+}
+
+.job-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 20px 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+}
+
+.job-main {
+  flex: 3 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.job-name {
+  font-size: var(--font-size-heading);
+  overflow-wrap: anywhere;
+}
+
+.job-route {
+  font-size: var(--font-size-label);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.job-path {
+  color: var(--color-text);
+}
+
+.job-col {
+  flex: 2 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.job-col-label,
+.job-col-detail {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+a.job-col-detail {
+  color: var(--color-accent);
+}
+
+.job-col-value {
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
+.job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.job-message {
+  flex: 1 1 100%;
+}
+
+.job-col-warning {
+  color: var(--color-warn);
+}
+
+.job-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The job card's verify line: its "Report" link does not break inside. */
+.job-verify-line a {
+  white-space: nowrap;
+}
+
+/* The Verify panel spans the card's width, under its actions. */
+.verify-panel {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.verify-title {
+  font-size: var(--font-size-item);
+  overflow-wrap: anywhere;
+}
+
+.verify-panel .hint,
+.verify-panel p {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- job editor */
+
+.editor {
+  max-width: 820px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.editor-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.editor-card-accent {
+  border: 2px solid var(--color-accent);
+  padding: 21px 23px;
+}
+
+.editor-card-title {
+  font-size: var(--font-size-item);
+}
+
+.editor-card-lede {
+  margin-top: -8px;
+}
+
+.field-label-strong {
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.field > label.field-label-strong {
+  color: var(--color-text);
+}
+
+.editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+
+.endpoint {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.folder-row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.folder-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.folder-row .button {
+  flex: none;
+}
+
+/* The destination folder's warnings (top of the remote, a folder another job uses): one under the other. */
+.folder-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.choice-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.choice-group legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.choice {
+  flex: 1 1 200px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-callout);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.choice-selected {
+  border: 2px solid var(--color-accent);
+  padding: 11px 13px;
+  background: var(--color-accent-tint);
+}
+
+.choice input {
+  margin: 3px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.choice strong {
+  display: block;
+  font-weight: 600;
+}
+
+.choice-hint {
+  display: block;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+fieldset:disabled .choice {
+  cursor: not-allowed;
+}
+
+.schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-callout);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.segment {
+  font: inherit;
+  font-size: var(--font-size-body);
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border: 0;
+  border-right: 1px solid var(--color-border-input);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.segment:last-child {
+  border-right: 0;
+}
+
+.segment:hover:not([aria-pressed="true"]) {
+  background: var(--color-surface-muted);
+}
+
+.segment[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.segment:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The ring sits inside the button: on the filled (pressed) one it takes the text colour. */
+.segment[aria-pressed="true"]:focus-visible {
+  outline-color: var(--color-on-accent);
+}
+
+.schedule-note {
+  font-size: var(--font-size-body);
+  color: var(--color-neutral);
+}
+
+.inline-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.inline-field .field-error {
+  flex: 1 1 100%;
+}
+
+.inline-field input {
+  width: auto;
+}
+
+.input-narrow,
+input[type="number"].input-narrow {
+  width: 90px;
+}
+
+.field-invalid input[type="number"],
+.field-invalid input[type="time"] {
+  border-color: var(--color-danger);
+  border-width: 2px;
+}
+
+.field-narrow {
+  max-width: 420px;
+}
+
+.weekly {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.day-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.day-group legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.day {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.day input {
+  accent-color: var(--color-accent);
+  margin: 0;
+}
+
+.day-selected {
+  border: 2px solid var(--color-accent);
+  padding: 0 11px;
+  background: var(--color-accent-tint);
+}
+
+.day-group.field-invalid .day:not(.day-selected) {
+  border-color: var(--color-danger);
+}
+
+.schedule-summary {
+  background: var(--color-bg);
+  border-radius: var(--radius-callout);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.schedule-summary-title {
+  font-weight: 600;
+}
+
+.schedule-next {
+  font-size: var(--font-size-label);
+  color: var(--color-neutral);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.schedule-next ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.schedule-summary .muted {
+  color: var(--color-text-secondary);
+}
+
+.advanced-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.advanced-row .field {
+  flex: 0 1 180px;
+}
+
+.advanced-strict {
+  align-self: center;
+}
+
+/* Previous versions and mirror deletions (Plan 3A), inside the Advanced section. */
+.advanced-versions {
+  margin-top: 14px;
+  align-items: flex-start;
+}
+
+.advanced-versions .field {
+  flex: 1 1 240px;
+}
+
+.mirror-block {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-callout);
+  background: var(--color-danger-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mirror-block-invalid {
+  border-width: 2px;
+  padding: 11px 13px;
+}
+
+.mirror-block .field-check input {
+  accent-color: var(--color-danger);
+}
+
+.mirror-block .field-check > p {
+  grid-column: 2;
+}
+
+.mirror-label {
+  font-weight: 600;
+}
+
+.mirror-warning {
+  color: var(--color-danger);
+  font-size: var(--font-size-label);
+}
+
+.mirror-permanent {
+  font-weight: 600;
+}
+
+/* The always-mounted status region around the "no previous versions" line. */
+.mirror-block .field-check > .mirror-status {
+  grid-column: 2;
+}
+
+.mirror-block .confirm-panel {
+  background: var(--color-surface);
+  border-color: var(--color-danger);
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.editor-main-actions {
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------- folder picker */
+
+.picker {
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-callout);
+  background: var(--color-surface);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.picker-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.picker-title {
+  font-size: var(--font-size-body);
+}
+
+.crumbs ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--font-size-label);
+}
+
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.crumb {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 4px 6px;
+  min-height: 32px;
+  border-radius: var(--radius-control);
+  color: var(--color-accent);
+  text-decoration: underline;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.crumb[aria-current="location"] {
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.crumb-sep {
+  color: var(--color-text-tertiary);
+}
+
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border);
+}
+
+.picker-list li {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.picker-item {
+  font: inherit;
+  width: 100%;
+  min-height: var(--control-height-sm);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-item:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--color-surface-muted);
+}
+
+.picker-item:focus-visible {
+  outline-offset: -3px;
+}
+
+.picker-item:disabled,
+.picker-item[aria-disabled="true"] {
+  cursor: not-allowed;
+  color: var(--color-text-secondary);
+}
+
+.picker-where {
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.picker-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Names from a storage server: each is its own bidi paragraph, so a right-to-left name cannot
+   reorder the text around it (bidi control characters are also shown, see visibleName). */
+.picker-name,
+.picker-where,
+.crumb,
+.failed-path,
+.job-path {
+  unicode-bidi: plaintext;
+}
+
+.picker-icon {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.picker-unsupported .picker-icon {
+  color: var(--color-text-tertiary);
+}
+
+.picker-icon-gap {
+  display: inline-block;
+  width: 16px;
+  flex: none;
+}
+
+.picker-unsupported .hint {
+  padding: 0 8px 8px 32px;
+  color: var(--color-warn);
+}
+
+/* ---------------------------------------------------------------- run */
+
+.run-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.phases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--font-size-label);
+}
+
+.phase {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-neutral-soft);
+  color: var(--color-neutral);
+}
+
+.phase-done {
+  background: var(--color-ok-soft);
+  color: var(--color-ok-strong);
+}
+
+.phase-current {
+  background: var(--color-info);
+  color: var(--color-on-info);
+  font-weight: 600;
+}
+
+.run-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.run-percent {
+  font-weight: 600;
+}
+
+.run-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+}
+
+.run-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.run-stats dt {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+.run-stats dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The line under a file rate: plain text on its own line, not the value's bold. */
+.run-stats .run-speed-hint {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+/* A verify run's "Failed in last run" link stays in warn tone on hover (a:hover would make it accent). */
+.run-stats a.tone-warn:hover {
+  color: var(--color-warn);
+}
+
+.cancel-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cancel-note {
+  align-self: center;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.failed-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: var(--font-size-label);
+}
+
+.failed-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.failed-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--color-surface-muted);
+  vertical-align: top;
+}
+
+.failed-path {
+  overflow-wrap: anywhere;
+}
+
+/* A restored file's stored (encrypted) name, under the name it was restored under. */
+.failed-stored {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+}
+
+.failed-problem {
+  color: var(--color-warn);
+}
+
+.failed-size {
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+/* Plan 3D: the deletion and verify lists (the colour comes from a tone-* class per row). */
+.item-result {
+  overflow-wrap: anywhere;
+}
+
+.item-detail {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+  unicode-bidi: normal;
+}
+
+.retry-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.retry-area p {
+  margin: 0;
+}
+
+.run-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-row {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.run-row-link {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- settings */
+
+.settings {
+  max-width: 820px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px 16px;
+}
+
+.settings-dl dt {
+  color: var(--color-text-secondary);
+}
+
+.settings-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Settings: export and import (Plan 3D). The file input sits inside its label, visually hidden. */
+
+.file-button {
+  position: relative;
+}
+
+.file-button:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.file-button:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.import-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.import-banner p {
+  margin: 0;
+}
+
+.import-plan,
+.import-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.import-plan {
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
+}
+
+.import-plan-title {
+  font-size: var(--font-size-item);
+  margin: 0;
+}
+
+.import-table-title {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+
+.import-table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: var(--font-size-label);
+}
+
+.import-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.import-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--color-surface-muted);
+  vertical-align: top;
+}
+
+.import-name {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.import-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.import-status .hint {
+  margin: 0;
+}
+
+.import-chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.import-summary,
+.import-list,
+.import-warnings {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.import-warnings {
+  margin-top: 6px;
+}
+
+/* ---------------------------------------------------------------- browse (Plan 3D) */
+
+.browse,
+.browse-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.browse-choice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.browse-choice-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-surface-muted);
+}
+
+.browse-choice {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.browse-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.browse-folder-title {
+  font-size: var(--font-size-heading);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.browse-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: var(--font-size-label);
+  background: var(--color-surface);
+}
+
+.browse-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.browse-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-surface-muted);
+  vertical-align: top;
+}
+
+.browse-name-cell {
+  min-width: 0;
+}
+
+.browse-open,
+.browse-file {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.browse-open {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  min-height: 32px;
+  color: var(--color-accent);
+  text-align: left;
+  cursor: pointer;
+}
+
+.browse-open .browse-name {
+  text-decoration: underline;
+}
+
+.browse-name {
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+
+.browse-mark {
+  font-size: var(--font-size-small);
+  padding: 1px 8px;
+}
+
+.browse-size {
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+.browse-reason {
+  display: block;
+}
+
+.browse-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.browse-note {
+  margin: 6px 0 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.browse-note-warn {
+  color: var(--color-warn);
+}
+
+.browse-note-error {
+  color: var(--color-danger);
+}
+
+.browse-note .link-button {
+  color: var(--color-accent);
+}
+
+.browse-more {
+  align-self: flex-start;
+}
+
+.browse-unsupported {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.browse-unsupported-title {
+  font-size: var(--font-size-body);
+  margin: 0;
+}
+
+.browse-unsupported-name {
+  margin: 0;
+  padding: 8px 8px 2px;
+  color: var(--color-text-secondary);
+}
+
+.browse-unsupported .picker-unsupported .hint {
+  padding-left: 8px;
+}
+
+.browse-panel {
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-callout);
+  background: var(--color-surface);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.browse-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.browse-panel-title {
+  font-size: var(--font-size-item);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.browse-panel p {
+  margin: 0;
+}
+
+/* The job editor's restore banner (pre-filled from Browse). */
+.restore-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.restore-banner p {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .editor-card,
+  .run-card {
+    padding: 18px 16px;
+  }
+
+  .editor-card-accent {
+    padding: 17px 15px;
+  }
+
+  .job-card {
+    padding: 16px;
+  }
+}
+
+
+/*
+ * Phones: the failed-files table stacks each file (path, then problem, then size) instead of
+ * clipping the Problem column inside its scroll box; the explicit ARIA roles on the table keep its
+ * table semantics with display: block. The segmented controls fill each row, so a wrapped
+ * "Custom (cron)" spans the width instead of sitting alone on a ragged second line.
+ */
+@media (max-width: 480px) {
+  .failed-table {
+    min-width: 0;
+  }
+
+  .failed-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .failed-table,
+  .failed-table tbody,
+  .failed-table tr,
+  .failed-table td {
+    display: block;
+  }
+
+  .failed-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--color-surface-muted);
+  }
+
+  .failed-table td {
+    padding: 2px 0;
+    border-bottom: 0;
+  }
+
+  /* Browse's tables stack each row on phones too: name, then size, time and the actions. */
+  .browse-table {
+    min-width: 0;
+  }
+
+  .browse-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .browse-table,
+  .browse-table tbody,
+  .browse-table tr,
+  .browse-table td {
+    display: block;
+  }
+
+  .browse-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--color-surface-muted);
+  }
+
+  .browse-table td {
+    padding: 2px 0;
+    border-bottom: 0;
+  }
+
+  .browse-actions {
+    justify-content: flex-start;
+    padding-top: 4px;
+  }
+
+  /* The import plan's tables stack each row on phones, like the failed-files table. */
+  .import-table {
+    min-width: 0;
+  }
+
+  .import-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .import-table,
+  .import-table tbody,
+  .import-table tr,
+  .import-table td {
+    display: block;
+  }
+
+  .import-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--color-surface-muted);
+  }
+
+  .import-table td {
+    padding: 2px 0;
+    border-bottom: 0;
+  }
+
+  .segmented {
+    align-self: stretch;
+  }
+
+  .segment {
+    flex: 1 0 auto;
+    box-shadow: 0 -1px 0 var(--color-border-input);
+  }
+}

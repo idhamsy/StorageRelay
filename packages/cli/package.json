@@ -1,0 +1,20 @@
+{
+  "name": "@storagerelay/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "storagerelay": "./bin/storagerelay.js"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@storagerelay/crypto": "0.1.0"
+  }
+}

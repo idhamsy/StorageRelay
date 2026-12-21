@@ -1,0 +1,28 @@
+# Secrets for StorageRelay. The "Deploy to Cloudflare" button asks for each uncommented
+# entry below. For local preview, copy this file to .dev.vars (git ignores it) and fill it in.
+#
+# Each value is base64 of 32 random bytes; generate with: openssl rand -base64 32
+#
+# Data encryption key. SAVE MASTER_KEY: without it your backups cannot be decrypted.
+# The app never shows it again, and nobody (not even the project) can recover it.
+MASTER_KEY=
+# Protects the storage credentials the app keeps in its database. Not needed to restore
+# a backup, but changing it means re-entering every remote's credentials.
+APP_SECRET=
+
+# ALLOWED_EMAILS: the one email address that may use the deployed app. It is a Worker variable
+# (Text), set in the dashboard like ACCESS_TEAM_DOMAIN and ACCESS_AUD (docs/deploy.md, "Protect it
+# with Cloudflare Access"), not here. Local preview with DEV_BYPASS_ACCESS=true does not need it.
+# Kept commented out so the Deploy button does not ask for it as a secret.
+# ALLOWED_EMAILS=you@example.com
+
+# Local preview only: skip the Cloudflare Access check. Uncomment and set to true in your
+# .dev.vars, never in production. It only works for requests to http://127.0.0.1:8787 (or
+# http://localhost:8787) from this machine; npm run dev and npm run preview listen on 127.0.0.1
+# only. Never run `wrangler dev --ip 0.0.0.0` (or on any non-loopback interface)
+# with it on: anyone on your network could then reach the app without signing in.
+# DEV_BYPASS_ACCESS=true
+
+# Local preview only: let remotes use plain http to localhost/127.0.0.1 (e.g. a local MinIO).
+# A deployed Worker always requires https.
+# ALLOW_LOCAL_HTTP=true

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><title>StorageRelay</title>
+<circle cx="12" cy="52" r="5" fill="none" stroke="#14201E" stroke-width="3"/>
+<circle cx="52" cy="12" r="5" fill="#14201E"/>
+<path fill="#0F766E" fill-rule="evenodd" d="M29.879 44.021 L44.021 29.879 A7 7 0 0 0 34.121 19.979 L19.979 34.121 A7 7 0 0 0 29.879 44.021 Z M30.4 31.5 A3.4 3.4 0 1 1 33.6 31.5 L34.6 36.5 L29.4 36.5 Z"/>
+</svg>

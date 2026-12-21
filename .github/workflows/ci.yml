@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# One group per event and ref (a pull request by its number), so push and pull_request runs never
+# cancel each other and a fork's branch named "main" cannot cancel a run of this repository's main.
+# A newer run of the same group cancels the older one, except on main, where every commit keeps its result.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The suite takes 2 to 5 minutes; a hung run should not hold a runner for the 6-hour default.
+    timeout-minutes: 30
+    steps:
+      # Actions are pinned to full commit SHAs (a tag can be moved); the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      # Every locked dependency must be at least 14 days old (supply-chain attack window).
+      # `npm ci` runs no install script (`.npmrc`: `ignore-scripts=true`), and this check still
+      # runs first: a too-new package is refused before it is even downloaded. The script uses
+      # only Node built-ins and the npm binary.
+      - run: node scripts/check-dep-age.mjs --self-test
+      - run: node scripts/check-dep-age.mjs
+      - run: npm ci
+      # Biome, lint only (biome.jsonc); only diagnostics of severity error fail the step.
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # Builds the crypto and CLI packages and the web UI (dist/client).
+      - run: npm run build
+      # Bundles the Worker exactly as a deploy would (no Cloudflare account needed) and checks
+      # that no test fake ended up in it, and that the only npm packages inside are the runtime
+      # dependencies (docs/development.md, "Commands and checks": dev-tool advisories do not reach the Worker): hono,
+      # jose, aws4fetch, and ssh2 with its own (asn1, bcrypt-pbkdf, safer-buffer, tweetnacl).
+      # cpu-features is the in-repo stub (vendor/cpu-features-stub, a root dependency) and ssh2's
+      # Emscripten poly1305 module is replaced by vendor/ssh2-poly1305-stub.cjs (wrangler.jsonc
+      # "alias"); nan is installed as inert source and never loaded.
+      - run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-bundle"
+      - run: test -f "$RUNNER_TEMP/worker-bundle/index.js" && ! grep -l -e fake-s3 -e fake-webdav -e fake-sftp "$RUNNER_TEMP/worker-bundle/index.js"
+      - name: Bundled npm packages are exactly asn1, aws4fetch, bcrypt-pbkdf, hono, jose, safer-buffer, ssh2, tweetnacl (plus the two vendor/ stubs)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const map = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const bundle = fs.readFileSync(process.argv[2], "utf8");
+            const fail = (msg) => { console.error(msg); process.exit(1); };
+            const pkgs = new Set(map.sources.filter((s) => s.includes("node_modules/")).map((s) => {
+              const parts = s.slice(s.lastIndexOf("node_modules/") + 13).split("/");
+              return parts[0].startsWith("@") ? parts[0] + "/" + parts[1] : parts[0];
+            }));
+            const got = [...pkgs].sort().join(",");
+            if (got !== "asn1,aws4fetch,bcrypt-pbkdf,hono,jose,safer-buffer,ssh2,tweetnacl") fail("unexpected bundled packages: " + got);
+            // The repository sources: the only vendor/ files are the two stubs, and no test file.
+            const own = map.sources.filter((s) => !s.includes("node_modules/"));
+            const vendor = [...new Set(own.flatMap((s) => {
+              const m = /(?:^|\/)vendor\/(.+)$/.exec(s);
+              return m ? [m[1]] : [];
+            }))].sort().join(",");
+            if (vendor !== "cpu-features-stub/index.js,ssh2-poly1305-stub.cjs") fail("unexpected vendor/ sources: " + vendor);
+            const tests = own.filter((s) => /(?:^|\/)test\//.test(s));
+            if (tests.length > 0) fail("test files in the bundle: " + tests.join(","));
+            // The poly1305 stub is in, exactly once, and the Emscripten module (WASM) is not.
+            if (map.sources.some((s) => s.endsWith("ssh2/lib/protocol/crypto/poly1305.js"))) fail("ssh2 poly1305.js is bundled: the wrangler.jsonc alias was not applied");
+            const stub = bundle.split("chacha20-poly1305 is not available in this build").length - 1;
+            if (stub !== 1) fail("the poly1305 stub message appears " + stub + " times (expected 1)");
+            for (const marker of ["instantiateWasm", "wasmBinary", "_poly1305_auth", "Emscripten Module"]) {
+              if (bundle.includes(marker)) fail("Emscripten poly1305 source in the bundle: " + marker);
+            }
+            console.log("bundled packages: " + got + "; vendor: " + vendor);
+          ' "$RUNNER_TEMP/worker-bundle/index.js.map" "$RUNNER_TEMP/worker-bundle/index.js"
+      # No threshold: the number goes into the release notes.
+      - name: Worker bundle size
+        run: |
+          echo "index.js: $(wc -c < "$RUNNER_TEMP/worker-bundle/index.js") bytes, $(gzip -9 -c "$RUNNER_TEMP/worker-bundle/index.js" | wc -c) bytes gzipped"
+
+  # The browser smoke test (test/e2e): Chromium against two `wrangler dev` instances on 127.0.0.1
+  # (one with the dev bypass, one closed) and the in-process test SFTP server. Offline apart from
+  # the browser download. No artifact upload: a failure is read from the list reporter and the
+  # filtered server logs printed below (they never hold the run's random keys).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: node scripts/check-dep-age.mjs --self-test
+      - run: node scripts/check-dep-age.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - name: Server logs (filtered)
+        if: failure()
+        run: tail -n 200 test/e2e/.tmp/app.log test/e2e/.tmp/closed.log || true

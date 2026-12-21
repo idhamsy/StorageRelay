@@ -1,0 +1,7 @@
+{
+  "name": "cpu-features",
+  "version": "0.0.10",
+  "private": true,
+  "main": "index.js",
+  "license": "Apache-2.0"
+}

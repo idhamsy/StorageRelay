@@ -1,0 +1,12 @@
+{
+  // Type-checks the Node-side tests no other program covers: the crypto and CLI package tests,
+  // the Playwright smoke test and the vitest configs that run in Node. Not a build config.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false, "declaration": false, "noEmit": true,
+    "module": "ESNext", "moduleResolution": "Bundler",
+    "types": ["node"], "resolveJsonModule": true, "skipLibCheck": true
+  },
+  "include": ["packages/crypto/test", "packages/cli/test", "test/e2e", "vitest.config.ts",
+              "packages/*/vitest.config.ts", "test/web/vitest.config.ts", "test/node/vitest.config.ts"]
+}

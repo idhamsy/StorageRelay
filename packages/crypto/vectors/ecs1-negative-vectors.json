@@ -1,0 +1,144 @@
+{
+  "format": "ECS1",
+  "generated_by": "@edgecrypt/crypto 0.1.0",
+  "master_key_b64": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "files": [
+    {
+      "name": "bad-magic",
+      "base": "100-bytes-chunk-32",
+      "mutation": "first byte (magic) XOR 01",
+      "ciphertext_hex": "4443533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "format"
+    },
+    {
+      "name": "unsupported-version",
+      "base": "100-bytes-chunk-32",
+      "mutation": "version field plus 1",
+      "ciphertext_hex": "4543533102ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "format"
+    },
+    {
+      "name": "empty-input",
+      "base": "100-bytes-chunk-32",
+      "mutation": "zero bytes",
+      "ciphertext_hex": "",
+      "error": "integrity"
+    },
+    {
+      "name": "truncated-header",
+      "base": "100-bytes-chunk-32",
+      "mutation": "the 96-byte header without its last byte",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000",
+      "error": "integrity"
+    },
+    {
+      "name": "header-chunk-size-changed",
+      "base": "100-bytes-chunk-32",
+      "mutation": "chunk_size field doubled",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000408585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "integrity"
+    },
+    {
+      "name": "header-plaintext-size-changed",
+      "base": "100-bytes-chunk-32",
+      "mutation": "plaintext_size field plus 1",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000650000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "integrity"
+    },
+    {
+      "name": "wrapped-key-bit-flip",
+      "base": "100-bytes-chunk-32",
+      "mutation": "lowest bit of the first byte of wrapped_file_key flipped",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c4c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "integrity"
+    },
+    {
+      "name": "wrong-master-key",
+      "base": "100-bytes-chunk-32",
+      "mutation": "unchanged bytes, opened with the master key in this entry (bytes 02..21)",
+      "master_key_b64": "AgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICE=",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "key"
+    },
+    {
+      "name": "nonce-prefix-bit-flip",
+      "base": "100-bytes-chunk-32",
+      "mutation": "lowest bit of the first nonce_prefix byte flipped",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208485858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "integrity"
+    },
+    {
+      "name": "chunk-0-bit-flip",
+      "base": "100-bytes-chunk-32",
+      "mutation": "lowest bit of the first ciphertext byte of chunk 0 flipped",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000894674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "integrity"
+    },
+    {
+      "name": "last-tag-bit-flip",
+      "base": "100-bytes-chunk-32",
+      "mutation": "lowest bit of the file's last byte (the last chunk's tag) flipped",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd4",
+      "error": "integrity"
+    },
+    {
+      "name": "chunks-0-and-1-swapped",
+      "base": "100-bytes-chunk-32",
+      "mutation": "sealed chunks 0 and 1 exchanged",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000005ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f430c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd5",
+      "error": "integrity"
+    },
+    {
+      "name": "last-chunk-dropped",
+      "base": "100-bytes-chunk-32",
+      "mutation": "cut at the start of the last chunk",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc",
+      "error": "integrity"
+    },
+    {
+      "name": "last-byte-dropped",
+      "base": "100-bytes-chunk-32",
+      "mutation": "the file without its last byte",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973d",
+      "error": "integrity"
+    },
+    {
+      "name": "trailing-byte",
+      "base": "100-bytes-chunk-32",
+      "mutation": "one 00 byte appended",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208585858585858585c5c5c5c5c5c5c5c5c5c5c5c5cc913941efb70563ddb74a4d41b48c0b9a174970e15d106677488dbb14fb4854b272e1314daa4f5feec1bab332ea032800000000000000640000000994674c246acb395aee730bae87183dbf2153f6a3f279620c52289ae3aca48cf89560cbad00d1e5e33062ddb85c7f435ddab753d37a01a2b0c31509bb91031a909d756960dc7126f81c9118a1dbd11d1b1fe9ef5e5ab338117f4674646b1c600c96dd5698fa1a67e0902d0c5f1cd7980e8b637f04cb0925219ea14c87ce1c197fa32ee1814e1ea31346410b68615cbc774001ea129396e730d305ddfb8bb6e640973dd500",
+      "error": "integrity"
+    },
+    {
+      "name": "empty-file-tag-bit-flip",
+      "base": "0-bytes-chunk-32",
+      "mutation": "lowest bit of the file's last byte (the empty chunk's tag) flipped",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208080808080808080c0c0c0c0c0c0c0c0c0c0c0c050b89c7464665157472a42f435dcd4cae2c6e2e97c978cd5203ff27e7b60ec21f7fe6f20c4614e99209d4679a2f008990000000000000000000000404806b993e2447877eea2952199bc72",
+      "error": "integrity"
+    },
+    {
+      "name": "empty-file-chunk-dropped",
+      "base": "0-bytes-chunk-32",
+      "mutation": "cut after the header",
+      "ciphertext_hex": "4543533101ae216c2ef5247a37000000208080808080808080c0c0c0c0c0c0c0c0c0c0c0c050b89c7464665157472a42f435dcd4cae2c6e2e97c978cd5203ff27e7b60ec21f7fe6f20c4614e99209d4679a2f008990000000000000000000000",
+      "error": "integrity"
+    }
+  ],
+  "names": [
+    {
+      "name": "tampered",
+      "stored": "ccebgm56tgzzmqno7y3oeed35cirylt7ytztykbxbzdgxqx27efeaziy5fswe",
+      "error": "integrity"
+    },
+    {
+      "name": "bad-alphabet",
+      "stored": "ccebgm56tgzzmqno7y3oeed35cirylt7ytztykbxbzdgxqx27efeaziy5fsw1",
+      "error": "format"
+    },
+    {
+      "name": "too-short",
+      "stored": "ccebgm56tgzzmqno",
+      "error": "format"
+    }
+  ]
+}

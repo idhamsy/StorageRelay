@@ -1,0 +1,164 @@
+{
+  // Lint only (Ruling R1): no formatter, no import sorting. `npm run lint` runs `biome lint .`;
+  // CI fails on diagnostics of severity error only, so every rule that stays on is at error.
+  // A rule is switched off when it has more than 150 findings or when its fix would change what
+  // the code does (Ruling R2); each one says why. The `.jsonc` name allows these comments.
+  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+  "root": true,
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    // Named here as well as in .gitignore: a worktree or a copy of the files may lack the ignore file.
+    "includes": [
+      "**",
+      "!!**/node_modules",
+      "!!**/dist",
+      "!!.worktrees",
+      "!!.wrangler",
+      "!!.superpowers",
+      "!!test/e2e/.tmp",
+      "!!test-results",
+      "!!playwright-report",
+      "!!coverage",
+      "!vendor",
+      "!docs",
+      "!packages/crypto/vectors",
+      "!test/vectors",
+      "!migrations",
+      "!package-lock.json"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        // 81 findings, all explicit table roles: they keep the tables' semantics on phones, where
+        // styles.css restyles the tables with display: block.
+        "noRedundantRoles": "off",
+        // 14 findings: the fix swaps a div for fieldset, section or output, which brings their
+        // default styles and changes the layout.
+        "useSemanticElements": "off",
+        // 2 findings: scrollable table regions are focusable on purpose, so the keyboard can scroll them.
+        "noNoninteractiveTabindex": "off"
+      },
+      "complexity": {
+        // 198 findings (more than 150): bracket access such as errors["mirror"] is used throughout.
+        "useLiteralKeys": "off",
+        "useOptionalChain": "error",
+        "noCommaOperator": "error",
+        "noUselessStringRaw": "error"
+      },
+      "correctness": {
+        // 52 findings, all false: the rule reads vitest's describe(name, options, fn) as Playwright's
+        // describe. It stays on for the Playwright tests (overrides below).
+        "usePlaywrightValidDescribeCallback": "off",
+        // Recommended rules whose default severity is warning or information, raised to error.
+        // noPrivateImports stays at its default: setting it would switch on the project scanner.
+        "noUnusedFunctionParameters": "error",
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "noUnusedLabels": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "useParseIntRadix": "error"
+      },
+      "performance": {
+        "noDynamicNamespaceImportAccess": "error"
+      },
+      "style": {
+        // 1134 findings (more than 150): non-null assertions after checks the type system cannot
+        // follow (noUncheckedIndexedAccess is on).
+        "noNonNullAssertion": "off",
+        // 7 findings in styles.css: the fix reorders selectors, which can change which rule wins.
+        "noDescendingSpecificity": "off",
+        "useTemplate": "error",
+        "useImportType": "error"
+      },
+      "suspicious": {
+        // 6 findings: the three regexes that hold control characters match them on purpose, to
+        // refuse them in names or escape them in terminal output.
+        "noControlCharactersInRegex": "off",
+        // 5 findings: index keys on fixed text pieces (URL preview parts, bold segments,
+        // registration steps) that are never reordered; another key would only re-mount them.
+        "noArrayIndexKey": "off",
+        // Recommended rules whose default severity is warning or information, raised to error (the
+        // ones bound to a framework this project does not use, such as Next.js or Vue, are left out).
+        "noExplicitAny": "error",
+        "noTsIgnore": "error",
+        "noTemplateCurlyInString": "error",
+        "noApproximativeNumericConstant": "error",
+        "noCatchAssign": "error",
+        "noConfusingLabels": "error",
+        "noConfusingVoidType": "error",
+        "noConstEnum": "error",
+        "noDeprecatedMediaType": "error",
+        "noDuplicateEnumValues": "error",
+        "noEmptyBlock": "error",
+        "noExtraNonNullAssertion": "error",
+        "noFocusedTests": "error",
+        "noGlobalIsFinite": "error",
+        "noGlobalIsNan": "error",
+        "noIdenticalTestTitle": "error",
+        "noIrregularWhitespace": "error",
+        "noOctalEscape": "error",
+        "noProto": "error",
+        "noPrototypeBuiltins": "error",
+        "noQuickfixBiome": "error",
+        "noReactStringRefs": "error",
+        "noRedundantUseStrict": "error",
+        "noSuspiciousSemicolonInJsx": "error",
+        "noUselessEscapeInString": "error",
+        "noUselessRegexBackrefs": "error",
+        "useAdjacentOverloadSignatures": "error",
+        "useBiomeIgnoreFolder": "error",
+        "useDefaultSwitchClauseLast": "error",
+        "useIsArray": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // The tab icon (<link rel="icon">) is never placed in a page, so a <title> in it reaches no
+      // screen reader; every other rule still applies to it.
+      "includes": ["web/public/favicon.svg"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noSvgWithoutTitle": "off"
+          }
+        }
+      }
+    },
+    {
+      // The Playwright tests: the describe rule applies to them.
+      "includes": ["test/e2e/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "usePlaywrightValidDescribeCallback": "error"
+          }
+        }
+      }
+    },
+    {
+      // 23 findings, all in tests: untyped JSON dumps of the fake servers.
+      "includes": ["test/**", "packages/*/test/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    }
+  ]
+}

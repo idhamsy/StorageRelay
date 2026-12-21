@@ -1,0 +1,8 @@
+# Every change to these paths needs the owner's review: branch protection on `main` requires a
+# review from the code owners. They decide what is installed and run (the lockfile, npm's
+# settings, the CI workflows, the vendored stubs, the scripts); this file is under .github/ too.
+/package-lock.json @idhamsy
+/.npmrc @idhamsy
+/.github/ @idhamsy
+/vendor/ @idhamsy
+/scripts/ @idhamsy

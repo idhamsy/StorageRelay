@@ -1,0 +1,17 @@
+node_modules
+dist/
+*.tsbuildinfo
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+*.log
+.DS_Store
+coverage/
+.worktrees/
+.superpowers/
+test/e2e/.tmp/
+test-results/
+playwright-report/
