@@ -219,11 +219,15 @@ export interface DirPage {
   unsupported?: UnsupportedEntry[];
 }
 
-/** Who is signed in: a verified Access identity, or the local development bypass. */
-export type Identity = { mode: "access"; email: string; teamDomain: string } | { mode: "dev" };
+/**
+ * Who is signed in: a verified Access identity (`teamDomain` is null when the app is not set up
+ * with one: it needs none), or the local development bypass.
+ */
+export type Identity = { mode: "access"; email: string; teamDomain: string | null } | { mode: "dev" };
 
 export interface Settings {
   fingerprint: string;
+  /** ACCESS_TEAM_DOMAIN and ACCESS_AUD are both set. Optional: `identity.mode` says who protects the app. */
   accessConfigured: boolean;
   version: string;
   /** The ECS1 file format version this build writes. */

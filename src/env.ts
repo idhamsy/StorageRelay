@@ -2,15 +2,19 @@
 export interface Env {
   DB: D1Database;
   TRANSFER_RUN: Workflow<TransferRunParams>;
-  ASSETS: Fetcher;
   /** Secret: base64 of the 32-byte ECS1 master key. */
   MASTER_KEY: string;
   /** Secret: base64 of 32 random bytes; keys for sealing data at rest derive from it. */
   APP_SECRET: string;
+  /**
+   * Optional, both or neither (`accessMode`, src/auth/access.ts): with both set, the Worker checks
+   * Access's signed token itself, for this team domain and this application audience only; with
+   * neither, Cloudflare's `ctx.access` is the proof of sign-in; with one, "Setup required".
+   */
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
   /**
-   * Var (a secret works too): the one email address that may use this app, a whole address
+   * Secret or variable: the one email address that may use this app, a whole address
    * (src/auth/allowed-emails.ts); two or more, missing or malformed keeps "Setup required" for
    * everyone. A signed-in address other than the allowed one gets 403 "Not allowed".
    */
@@ -52,10 +56,11 @@ export interface TransferRunParams {
 
 /**
  * Who the request is from, as the Access middleware established it: a verified Cloudflare
- * Access identity (its email and the team domain that issued it), or the localhost dev bypass,
- * which has no verified identity. Never holds the token itself.
+ * Access identity (its email and the team domain whose token was checked, or null when
+ * Cloudflare's `ctx.access` was the proof), or the localhost dev bypass, which has no verified
+ * identity. Never holds the token or another field of the identity.
  */
-export type Identity = { mode: "access"; email: string; teamDomain: string } | { mode: "dev" };
+export type Identity = { mode: "access"; email: string; teamDomain: string | null } | { mode: "dev" };
 
 /** Hono generics shared by the app and its sub-routers. */
 export interface AppEnv {

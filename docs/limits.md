@@ -10,6 +10,9 @@ Part of the StorageRelay documentation: back to the [README](../README.md).
 - [Google Drive and OneDrive](#google-drive-and-onedrive)
 - [Dropbox](#dropbox)
 
+Run one copy of StorageRelay in each Cloudflare account. A second copy takes over the first
+copy's background runs, unless you give it another workflow name in `wrangler.jsonc`.
+
 - **One hour per transfer step.** Small files are copied in batches (up to 50
   files or 1 GiB), and each batch must finish within an hour. Large files
   going to S3-compatible storage are uploaded in parts, each its own step, so
@@ -949,7 +952,8 @@ message: [docs/providers/sftp.md](providers/sftp.md).
 ## Google Drive and OneDrive
 
 Both are in **beta**: Google Drive has run on a real account as a source and
-as a destination of small files, OneDrive only as a source; see [What has been
+as a destination of small files, OneDrive as a source and as a destination of files up to
+12 MiB; see [What has been
 tested](tested.md#what-has-been-tested). Setup, details and every error message:
 [docs/providers/gdrive.md](providers/gdrive.md) and
 [docs/providers/onedrive.md](providers/onedrive.md).

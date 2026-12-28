@@ -67,38 +67,82 @@ list for encrypted files. In short:
 
 ## What the app relies on
 
-- **Cloudflare Access in front of every path.** The Worker checks Access's signed token on every
-  request and fails closed: without Access set up and a valid token, a page answers only the
+- **Cloudflare Access in front of every path.** The Worker checks on every request that
+  Cloudflare Access let it through, and fails closed: without that, a page answers only the
   "Setup required" (503) or "Sign-in required" (401) page, and an API path the same refusal as
-  JSON; a valid token for an address other than the allowed one (below) gets the "Not
-  allowed" (403) page, or `not_allowed` JSON on an API path. The one exception is `GET` or `HEAD` of `/setup.css`, a fixed public stylesheet for those
-  pages. The development-only switch `DEV_BYPASS_ACCESS` skips the check only for a request from
-  a loopback address, to `localhost` or `127.0.0.1`, that carries no `CF-Ray` header, so it can
+  JSON.
+
+  A sign-in with an address other than the allowed one (below) gets the "Not allowed" (403)
+  page, or `not_allowed` JSON on an API path.
+
+  How it checks depends on two optional variables. Without them, the Worker asks Cloudflare
+  whether Access authenticated the request and who signed in; the request's own headers and
+  cookies are not trusted for that.
+
+  This relies on Cloudflare's platform, and it accepts any Access application of your account
+  that covers the address.
+
+  That should include the account's **Protect all Workers** setting and applications for a
+  hostname or a path; neither is tested on a real account.
+
+  Every request depends on Access returning the identity: if no answer comes within 5 seconds,
+  the request is refused.
+
+  With `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` both set, the Worker instead verifies Access's
+  signed token itself, for that team and that application only.
+
+  In both cases a sign-in without an email address, a service token for example, is refused. If
+  you delete the two variables, the Worker accepts any Access application that covers the
+  address, not only that one.
+
+  The one exception to all of this is `GET` or `HEAD` of `/setup.css`, a fixed public stylesheet
+  for those pages.
+
+  The development-only switch `DEV_BYPASS_ACCESS` skips the check only for a request from a
+  loopback address, to `localhost` or `127.0.0.1`, that carries no `CF-Ray` header, so it can
   never apply on a deployed Worker, where Cloudflare sets the real client address and `CF-Ray`.
-  Under `wrangler dev` those conditions prove nothing about the client (a client that reaches the
-  port can send those headers itself), so there the control is the address the server listens
-  on: `npm run dev` and `npm run preview` bind `127.0.0.1` only. See
-  [Protect it with Cloudflare Access](deploy.md#protect-it-with-cloudflare-access) and
+
+  Never set it on a deployed Worker.
+
+  Under `wrangler dev` those conditions prove nothing about the client (a client that reaches
+  the port can send those headers itself), so there the control is the address the server
+  listens on: `npm run dev` and `npm run preview` bind `127.0.0.1` only.
+
+  See [Protect it with Cloudflare Access](deploy.md#protect-it-with-cloudflare-access) and
   [Local preview](development.md#local-preview).
-- **The one allowed address.** The Worker variable `ALLOWED_EMAILS` names the one email address
-  that may use a deployment. After the Access token is verified, its email must be that
-  address: a whole address, compared without regard to the case of A-Z (nothing beyond ASCII is
-  folded), with no wildcards and no domains. An entry with an invisible character or a non-ASCII
-  space makes the value invalid, and a token email holding one is refused. Two or more
-  addresses, a missing or a malformed value keep every page on "Setup required". That page
-  names the kind of problem and, for several addresses, their number, never the value; it is
-  shown before sign-in, to whoever reaches the Worker. A signed-in address other than the
-  allowed one is refused (403 "Not allowed") and the refusal is written to the audit log, at
-  most once per address per hour. The variable is a second gate behind the Access policy, not a
-  replacement for it: keep the policy as narrow: that one address. The user is the
-  administrator of everything in the deployment: the remotes with their stored credentials and
-  connected accounts, the jobs and the backups; the app has no roles. Whoever can edit the
-  Worker's variables (or secrets) in the Cloudflare account decides who that is, and changing
-  the address hands over every stored credential and connected account (see
-  [One user](deploy.md#one-user)). It does not change where the notification emails go: they
-  keep going to the **To** address in **Settings → Notifications** until it is changed there
-  (see [Email notifications](notifications.md)). The local development bypass
-  does not consult the variable. See
+- **The one allowed address.** The Worker variable or secret `ALLOWED_EMAILS` names the one
+  email address that may use a deployment. After the sign-in is established, its email must be
+  that address: a whole address, compared without regard to the case of A-Z (nothing beyond
+  ASCII is folded), with no wildcards and no domains.
+
+  An entry with an invisible character or a non-ASCII space makes the value invalid, and an
+  email holding one is refused. Two or more addresses, a missing or a malformed value keep every
+  page on "Setup required".
+
+  That page names the kind of problem and, for several addresses, their number, never the value;
+  it is shown before sign-in, to whoever reaches the Worker.
+
+  A signed-in address other than the allowed one is refused (403 "Not allowed") and the refusal
+  is written to the audit log, at most once per address per hour.
+
+  The variable is a second gate behind the Access policy, not a replacement for it: the
+  "Cloudflare account" policy admits every member of your Cloudflare account, and
+  `ALLOWED_EMAILS` is what narrows it to one; you can narrow the policy as well.
+
+  The app compares the address Access reports and cannot check who owns it: use only an identity
+  provider that verifies email addresses.
+
+  The user is the administrator of everything in the deployment: the remotes with their stored
+  credentials and connected accounts, the jobs and the backups; the app has no roles. Whoever
+  can edit the Worker's variables (or secrets) in the Cloudflare account decides who that is,
+  and changing the address hands over every stored credential and connected account (see
+  [One user](deploy.md#one-user)).
+
+  It does not change where the notification emails go: they keep going to the **To** address in
+  **Settings → Notifications** until it is changed there (see
+  [Email notifications](notifications.md)).
+
+  The local development bypass does not consult the variable. See
   [Protect it with Cloudflare Access](deploy.md#protect-it-with-cloudflare-access).
 - **The CSRF and cross-site rules.** A change needs the app's own origin and a JSON request; a
   read the browser marks as coming from another site or a sibling host (`Sec-Fetch-Site:

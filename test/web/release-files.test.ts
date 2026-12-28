@@ -29,14 +29,19 @@ const emailAddresses = (text: string): string[] =>
   [...text.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)].map((m) => m[0]).filter((a) => !/^noreply@/i.test(a));
 
 describe("release files", () => {
-  it("both workspace packages are private and keep version 0.1.0", () => {
+  it("both workspace packages are private and keep version 0.1.1", () => {
     const names = Object.keys(packages).sort();
     expect(names).toEqual(["../../packages/cli/package.json", "../../packages/crypto/package.json"]);
     for (const [name, text] of Object.entries(packages)) {
       const pkg = JSON.parse(text) as { private?: unknown; version?: unknown };
       expect(pkg.private, name).toBe(true);
-      expect(pkg.version, name).toBe("0.1.0");
+      expect(pkg.version, name).toBe("0.1.1");
       expect(pkg.version, name).toBe(VERSION);
+      // Another version would not link to the workspace: npm would look in the public registry.
+      const { dependencies } = pkg as { dependencies?: Record<string, string> };
+      for (const [dep, range] of Object.entries(dependencies ?? {})) {
+        if (dep.startsWith("@storagerelay/")) expect(range, dep).toBe(VERSION);
+      }
     }
   });
 

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { KEEP_RUNS } from "../../shared/history-limits.js";
 import { FINDING_TEXT, NOT_VERIFIED_CODES } from "../../shared/verify-findings.js";
+import type { Identity } from "../../web/src/api.js";
 import {
   accessCardUserLine,
+  accessRow,
+  accessStepTitle,
   cancelNote,
   decryptedRoot,
   DELETIONS_NOTE,
+  devBypassLine,
   EXPORT_NOTES_HEADING,
   deletionsHeading,
   deletionText,
@@ -22,6 +26,7 @@ import {
   RUN_STOP_QUESTION,
   RUN_STOPPING_NOTE,
   sentence,
+  signedInLine,
   TRANSFER_FIGURES,
   UNKNOWN_TYPE_NOTE,
   VERIFY_CANCELLED_NOTE,
@@ -106,6 +111,60 @@ describe("accessCardUserLine (Settings → Access)", () => {
     expect(source).not.toContain("Zero Trust dashboard, not here");
     // The handover phrase, the same as the "Not allowed" page and docs/deploy.md ("One user").
     expect(source).toContain("in the Worker's Variables and Secrets");
+  });
+});
+
+describe("the Access texts of the Setup checklist and Settings → Access", () => {
+  const token: Identity = { mode: "access", email: "you@example.com", teamDomain: "myteam.cloudflareaccess.com" };
+  const platform: Identity = { mode: "access", email: "you@example.com", teamDomain: null };
+  const dev: Identity = { mode: "dev" };
+  const plain = (identity: Identity | null) => signedInLine(identity).map((part) => part.text).join("");
+
+  it("accessStepTitle: protected when the visitor came through Access, with or without a team domain", () => {
+    expect(accessStepTitle(token)).toBe("Protected by Cloudflare Access");
+    expect(accessStepTitle(platform)).toBe("Protected by Cloudflare Access");
+    expect(accessStepTitle(dev)).toBe("Cloudflare Access is not checked here");
+    expect(accessStepTitle(null)).toBe("Cloudflare Access");
+  });
+
+  it("signedInLine: through the team domain, or through Cloudflare Access; only the values are marked up", () => {
+    expect(plain(token)).toBe("Signed in as you@example.com through myteam.cloudflareaccess.com");
+    expect(plain(platform)).toBe("Signed in as you@example.com through Cloudflare Access");
+    expect(signedInLine(token).filter((part) => part.as !== undefined)).toEqual([
+      { text: "you@example.com", as: "strong" },
+      { text: "myteam.cloudflareaccess.com", as: "code" },
+    ]);
+    expect(signedInLine(platform).filter((part) => part.as !== undefined)).toEqual([{ text: "you@example.com", as: "strong" }]);
+    expect(plain(dev)).toBe("Development mode — signed in through the local bypass, not Cloudflare Access.");
+    expect(signedInLine(null)).toEqual([]);
+  });
+
+  it("devBypassLine: only in the dev bypass", () => {
+    expect(devBypassLine(dev)).toBe(
+      "You are in through the local development bypass. Before you deploy, turn on Cloudflare Access for the Worker and set ALLOWED_EMAILS, or the deployed app refuses every request.",
+    );
+    for (const identity of [token, platform, null]) expect(devBypassLine(identity)).toBeNull();
+  });
+
+  it("accessRow: the domain, Set, or Not set (not needed)", () => {
+    const none = "Not set (not needed)";
+    expect(accessRow(token, true)).toEqual({ teamDomain: { text: "myteam.cloudflareaccess.com", as: "code" }, audience: "Set ✓" });
+    expect(accessRow(platform, false)).toEqual({ teamDomain: { text: none }, audience: none });
+    expect(accessRow(dev, true)).toEqual({ teamDomain: { text: "Set" }, audience: "Set ✓" });
+    expect(accessRow(dev, false)).toEqual({ teamDomain: { text: none }, audience: none });
+    expect(accessRow(null, true)).toEqual({ teamDomain: { text: "Set" }, audience: "Set ✓" });
+    expect(accessRow(null, false)).toEqual({ teamDomain: { text: none }, audience: none });
+  });
+
+  it("the pages take these texts from text.ts, and no page asks for the two variables", () => {
+    const setup = webSources["../../web/src/pages/Setup.tsx"] ?? "";
+    const settings = webSources["../../web/src/pages/Settings.tsx"] ?? "";
+    for (const name of ["accessStepTitle(", "signedInLine(", "devBypassLine("]) expect(setup).toContain(name);
+    expect(settings).toContain("accessRow(");
+    for (const source of [setup, settings]) expect(source).not.toMatch(/ACCESS_TEAM_DOMAIN|ACCESS_AUD/);
+    expect(settings.replace(/<\/?code>/g, "").replace(/\s+/g, " ")).toContain(
+      "To hand the app to another address, change ALLOWED_EMAILS in the Worker's Variables and Secrets, and make sure the Access policy lets the new address sign in; the new address gets everything that is here.",
+    );
   });
 });
 

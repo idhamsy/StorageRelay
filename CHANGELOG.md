@@ -4,6 +4,36 @@ All notable changes to this project are written down here. The layout follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Before `1.0.0`, any release may
 include breaking changes; an entry says so when it does.
 
+## [0.1.1] - 2026-12-28
+
+### Changed
+
+- The Deploy to Cloudflare page asks for `ALLOWED_EMAILS` beside the two keys, so one page can
+  set the app up with Cloudflare Access.
+- `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are optional. Without them, Cloudflare tells the app who
+  signed in. See
+  [Protect it with Cloudflare Access](docs/deploy.md#protect-it-with-cloudflare-access).
+- The "Setup required", "Sign-in required" and "Not allowed" pages, and the Setup and Settings
+  pages, describe this way of turning Access on.
+- The web UI is served from the Worker's own bundle, without Static Assets.
+- The browser keeps the files under `/assets/` and reuses them. An address under `/assets/` that
+  does not exist answers 404.
+- A batch that has to be tried again copies its files one at a time, so it needs less memory.
+- Such a retry starts no new file after 30 minutes; the next batch copies the rest.
+
+### Fixed
+
+- Code scanning fixes in test and build scripts.
+
+### Upgrading from 0.1.0
+
+- There is nothing to set up again: `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` keep working. There is
+  no new database migration. See
+  [If you deployed v0.1.0](docs/deploy.md#if-you-deployed-v010).
+- A copy made with the Deploy to Cloudflare button needs a one-time step before its first update,
+  and that update has one conflict to answer. A manual install needs neither. See
+  [Updates](docs/deploy.md#with-the-deploy-to-cloudflare-button).
+
 ## [0.1.0] - 2026-12-21
 
 First public release, in **beta**: few storage combinations have run on a real account so far;

@@ -137,7 +137,7 @@ export async function call<T = unknown>(
   const headers = new Headers(opts.headers);
   headers.set("Cf-Access-Jwt-Assertion", await accessToken(opts.email === undefined ? {} : { email: opts.email }));
   // "manual": a Worker entrypoint's fetch follows redirects by default, and the callback's 303 to
-  // /remotes would be followed to the (empty, in tests) assets binding.
+  // /remotes would be followed to the web UI (in tests, usually the stub that has none).
   const init: RequestInit = { method, headers, redirect: "manual" };
   if (method !== "GET" && method !== "HEAD") {
     if (!headers.has("origin")) headers.set("origin", opts.origin ?? new URL(url).origin);

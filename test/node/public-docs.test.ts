@@ -15,7 +15,7 @@ import { REPO_ROOT } from "./repo-files.js";
 /** Folders whose files are published (a link may point to any existing file or folder in them). */
 const PUBLISHED_FOLDERS = ["src", "web", "shared", "packages", "migrations", "vendor", "scripts", "test", ".github/workflows"];
 /** Files at the repository root that are published besides the docs above. */
-const PUBLISHED_ROOT_FILES = ["LICENSE", "package.json", "wrangler.jsonc", ".dev.vars.example", ".npmrc", "biome.jsonc", "tsconfig.test.json"];
+const PUBLISHED_ROOT_FILES = ["LICENSE", "package.json", "wrangler.jsonc", ".dev.vars.example", ".npmrc", "biome.jsonc", "tsconfig.test.json", "docs/images/video-still.jpg"];
 
 /** Names of files that are not published: no published doc may name one. */
 const UNPUBLISHED = ["RELEASE.md", "PROJECT-STATUS", "TODO.md", "CLAUDE.md", "docs/superpowers", "superpowers/", "docs/spikes"];

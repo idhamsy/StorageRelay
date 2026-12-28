@@ -20,7 +20,7 @@ and keep another copy of anything you cannot lose.
 | WebDAV | Beta | Koofr, as a destination and as a source. No other WebDAV server. |
 | SFTP | Beta | A hosted SFTP service and one OpenSSH server, each as a source and as a destination (files up to 2 GiB, in parts and in one write). |
 | Google Drive | Beta | As a source (574 files to Cloudflare R2) and as a destination (6 small files from Dropbox), connected and reconnected with an app in Testing (below). |
-| OneDrive | Beta | As a source: backups to Koofr (below), the first cancelled early, later ones timed for speed; one complete backup of a folder of 135 files to Dropbox, and a backup of a folder of 135 files (3.9 GiB) to pCloud. Never as a destination. |
+| OneDrive | Beta | As a source: backups to Koofr (below), the first cancelled early, later ones timed for speed; one complete backup of a folder of 135 files to Dropbox, and a backup of a folder of 135 files (3.9 GiB) to pCloud. As a destination: 5 files in a plain job and 5 in an encrypted one, the largest 12 MiB (below). |
 | Dropbox | Beta | One personal account, as a destination (from Koofr, DigitalOcean Spaces and OneDrive; files up to 5 GiB; previous versions, mirror deletions, verify) and as a source (below). |
 | pCloud | Beta | One account in the US region, as a destination (from SFTP, Cloudflare R2 and OneDrive; files up to 5 GiB; previous versions, mirror deletions, verify) and as a source (below). |
 
@@ -226,6 +226,34 @@ By the maintainer, on a deployed Worker:
   to Koofr, plain names.
   - `report.txt` was copied, and `report.txt.` failed with its message
     ([Names and files the app cannot copy](limits.md#names-and-files-the-app-cannot-copy)).
+- **2026-12-22:** OneDrive as a destination, on a test Worker: Cloudflare R2 to one personal
+  account, a plain job and an encrypted job with encrypted names.
+  - 5 files each, the largest 12 MiB. A full verify found no problem.
+  - One file changed at the source was replaced, the other 4 were not copied again, and a second
+    full verify found no problem.
+- **2026-12-23 to 2026-12-28:** Cloudflare Access without `ACCESS_TEAM_DOMAIN` and
+  `ACCESS_AUD`, on a test Worker on `workers.dev`.
+  - With the scope **All traffic**: signing in opened the app, reading and changing requests
+    worked, and signing out asked for a new sign-in.
+  - With Access off or on **Previews only**: every request was refused ("Setup required"), also
+    with made-up sign-in headers and with an old sign-in cookie.
+  - Requests without a sign-in, or with a made-up one, were sent to the Access sign-in.
+  - Another address that the policy allows saw "Not allowed", and the audit log got one row.
+    With `ALLOWED_EMAILS` empty the app stayed closed.
+  - With a **Bypass** policy for everyone, every request was refused.
+  - `DEV_BYPASS_ACCESS=true` on the deployed Worker had no effect.
+- **2026-12-28:** updating a copy made with the Deploy to Cloudflare button from v0.1.0 to
+  v0.1.1, and going back, on `workers.dev`.
+  - The update needed the one-time step and one conflict answered. It built, and the app opened
+    with `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ALLOWED_EMAILS` kept, and the same key.
+  - With only `ACCESS_AUD` deleted: "Setup required". With both Access variables deleted: the app
+    opened with the normal sign-in.
+  - Back on v0.1.0 without the two Access variables: "Setup required". With them added again, it
+    opened.
+- **2026-12-28:** the Deploy to Cloudflare button with v0.1.1, on `workers.dev`, in an account
+  that already used Cloudflare Zero Trust. The page asked for `ALLOWED_EMAILS`. With
+  **Protect with Cloudflare Access** turned on and the scope **All traffic**, the app opened
+  after the sign-in.
 
 Everything else has run only against the project's own test servers and imitations.
 
@@ -234,7 +262,8 @@ Everything else has run only against the project's own test servers and imitatio
 - Google Drive and OneDrive:
   - A large upload to Google Drive.
   - A Google Drive app **In production**.
-  - OneDrive as a destination.
+  - On OneDrive as a destination: a file larger than 12 MiB, previous versions, mirror
+    deletions, a work or school account.
   - A second account connected with the app of another remote.
   - A new client secret saved for several remotes at once.
   - **Try again** after a failed sign-in.
@@ -268,7 +297,17 @@ Everything else has run only against the project's own test servers and imitatio
 - Mirror deletions on real providers other than Dropbox and pCloud; previous versions on real
   providers other than Dropbox, SFTP and pCloud.
 - Restoring a backup of your own data with the offline tool and the key you saved.
-- The Deploy to Cloudflare button from a fresh account, and the update steps.
+- The Deploy to Cloudflare button from a fresh account.
+- Updating a manual install, and going back.
+- An update that has a new database migration.
+- Setting `ALLOWED_EMAILS` as a secret while a Text variable of that name exists.
+- Cloudflare Access without the two variables:
+  - a custom domain or a route, and an Access application for a hostname or a path;
+  - the account's **Protect all Workers** setting;
+  - a service token, WARP, and a Bypass rule for OPTIONS requests;
+  - another Worker calling this one through a service binding;
+  - a sign-in made for another Access application or another organisation;
+  - an allowed address with capital letters or a plus sign.
 - Scale limits: how many files and how large a backup the app handles.
 - The other access-end reminders (6 hours before, when access has ended, and the daily ones),
   the skipped-run emails and a scheduled run not started on an expired remote.

@@ -13,10 +13,11 @@ import { csrfGuard, isApiPath, securityHeaders } from "./auth/security.js";
 import type { AppEnv } from "./env.js";
 import { ApiError, errorClass, jsonError } from "./http/errors.js";
 import { runScheduler } from "./scheduler.js";
+import { serveUi, uiTable } from "./ui/serve.js";
 
 export const app = new Hono<AppEnv>();
 
-// Order matters: security headers wrap everything (error pages and assets included), then
+// Order matters: security headers wrap everything (error pages and the UI files included), then
 // Cloudflare Access gates every path but one, fail closed (GET or HEAD of /setup.css, the fixed
 // stylesheet of the setup and sign-in pages, which accessMiddleware answers first); mutating API
 // calls also pass the CSRF guard (the OAuth callbacks, cross-site GETs by design, are exempt from
@@ -36,12 +37,15 @@ app.route("/api/runs", runs);
 app.route("/api/schedule", schedule);
 app.route("/api/browse", browse);
 
-// Anything no route matched: a JSON 404 under /api, otherwise the SPA from the assets binding
-// (wrangler's `run_worker_first` sends every request through the Worker, so this runs after Access;
-// /setup.css never gets here, accessMiddleware has answered it before).
-app.notFound((c) =>
-  isApiPath(c.req.path) ? jsonError(new ApiError(404, "not_found", "Not found")) : c.env.ASSETS.fetch(c.req.raw),
-);
+// Anything no route matched: a JSON 404 under /api, otherwise the web UI from the Worker's own
+// bundle. Nothing else answers for this address (wrangler.jsonc configures no static assets), so
+// every request comes through the Worker and this runs after Access; a GET or HEAD of /setup.css
+// never gets here, accessMiddleware has answered it before.
+app.notFound((c) => {
+  if (isApiPath(c.req.path)) return jsonError(new ApiError(404, "not_found", "Not found"));
+  const { files, built } = uiTable();
+  return serveUi(files, built, c.req.raw);
+});
 app.onError((err) => jsonError(err));
 
 export default {

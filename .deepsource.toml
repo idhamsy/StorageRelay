@@ -1,0 +1,13 @@
+version = 1
+
+test_patterns = ["test/**", "**/*.test.ts", "**/*.test.tsx", "**/*.test.mjs"]
+
+exclude_patterns = ["vendor/**"]
+
+[[analyzers]]
+name = "javascript"
+
+  [analyzers.meta]
+  environment = ["nodejs", "browser"]
+  dialect = "typescript"
+  plugins = ["react"]

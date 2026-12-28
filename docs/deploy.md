@@ -8,6 +8,7 @@ Part of the StorageRelay documentation: back to the [README](../README.md).
   - [With the Deploy to Cloudflare button](#with-the-deploy-to-cloudflare-button)
   - [Manually, from your computer](#manually-from-your-computer)
 - [Protect it with Cloudflare Access](#protect-it-with-cloudflare-access)
+  - [If you deployed v0.1.0](#if-you-deployed-v010)
   - [One user](#one-user)
   - [If you add a custom domain or a route](#if-you-add-a-custom-domain-or-a-route)
 
@@ -17,7 +18,7 @@ Part of the StorageRelay documentation: back to the [README](../README.md).
   plan's CPU limit (10 ms per request) is far too small for encryption.
 - Cloudflare **Zero Trust** (the free tier is enough) for Cloudflare Access,
   which, with the one allowed address (`ALLOWED_EMAILS`), is what keeps
-  everyone but you out.
+  everyone but you out. You can turn it on, on the Deploy page.
 - Storage to back up from and to: any S3-compatible service (Amazon S3,
   Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, Hetzner Object
   Storage, IDrive e2, OVHcloud Object Storage, MinIO), WebDAV server
@@ -101,6 +102,9 @@ deploy or after you change a secret:
 
 ## Deploy
 
+Run one copy of StorageRelay in each Cloudflare account. A second copy takes over the first
+copy's background runs, unless you give it another workflow name in `wrangler.jsonc`.
+
 ### With the Deploy to Cloudflare button
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/idhamsy/StorageRelay)
@@ -113,13 +117,21 @@ deploy or after you change a secret:
    copies this repository's `main` branch, which holds only released commits.
 2. It creates the D1 database for you (it replaces the placeholder
    `database_id` in `wrangler.jsonc` with the new database's id).
-3. It asks for `MASTER_KEY` and `APP_SECRET`. Generate each with
+3. It asks for three values. `MASTER_KEY` and `APP_SECRET`: generate each with
    `openssl rand -base64 32` and **save `MASTER_KEY`** (see above).
-4. When the deploy finishes, open the Worker's URL. You will see a "Setup
-   required" page: the app stays closed until you
-   [protect it with Cloudflare Access](#protect-it-with-cloudflare-access)
-   and set the one address that may use it in `ALLOWED_EMAILS` (step 8
-   there).
+   `ALLOWED_EMAILS`: the email address you sign in to Cloudflare with; only
+   that address gets into the app.
+4. Turn **Enable Preview builds** off: the app has no use for preview
+   deployments.
+5. Turn on **Protect with Cloudflare Access**, set its scope to **All
+   traffic** (it starts on "Previews only", which leaves the app itself without
+   Access) and choose the policy **Cloudflare account**.
+6. Deploy. When the build has finished, open the Worker's URL: Access asks you
+   to sign in, and then the app's **Setup** checklist appears.
+
+If you see "Setup required" instead, the page says what is missing and how to
+add it; see [Protect it with Cloudflare Access](#protect-it-with-cloudflare-access)
+below.
 
 **Updates:** your copy is not linked to this repository, so pull new releases
 into it yourself, then push; Workers Builds redeploys on the push. Clone your
@@ -139,8 +151,9 @@ Also once, import the maintainer's public key, which checks the release tags
 curl -fsSL https://github.com/idhamsy.gpg | gpg --import
 ```
 
-Then, for each update, in your copy's folder, in three steps. Replace `v0.1.0`
-by the release you are moving to (the
+Then, for each update, in your copy's folder, in three steps. Before your first
+update there is also a one-time step, after the first of the three. Replace
+`v0.1.1` by the release you are moving to (the
 [releases page](https://github.com/idhamsy/StorageRelay/releases) and
 [CHANGELOG.md](../CHANGELOG.md) list them).
 
@@ -149,7 +162,7 @@ First, fetch the release and check its signature:
 <!-- signing: gpg -->
 ```sh
 git fetch upstream --tags
-git tag -v v0.1.0
+git tag -v v0.1.1
 ```
 
 <!-- signing: gpg -->
@@ -158,36 +171,80 @@ does not** (no signature, a bad one, or a key you did not import), **stop: do
 not merge and do not push.** A good signature proves that the tag and the
 maintainer's GitHub account agree.
 
-Second, read what changed (`git log -p HEAD..v0.1.0` shows the full changes):
+**Before your first update only**, connect your copy to this repository's
+history. The button gave your copy a single commit of its own, so without this
+step `git merge` stops with "refusing to merge unrelated histories".
+
+Use the release your copy was made from, here `v0.1.0`: before your first
+update, `src/version.ts` in your copy names it. Never name a newer release:
+this step takes none of its changes, so your copy would miss them.
+
+Check the signature of that release too:
+
+<!-- signing: gpg -->
+```sh
+git tag -v v0.1.0
+```
+
+Only if the signature is good, run the merge. It joins the two histories and
+keeps every file of your copy as it is:
+
+```sh
+git merge -s ours --allow-unrelated-histories v0.1.0
+```
+
+Second, read what changed (`git log -p HEAD..v0.1.1` shows the full changes):
 the Worker holds your `MASTER_KEY`, and whatever you push is deployed with
 access to it.
 
 ```sh
-git log --oneline HEAD..v0.1.0
+git log --oneline HEAD..v0.1.1
 ```
 
-Third, only then, merge and push:
+Third, only then, merge:
 
 ```sh
-git merge v0.1.0
+git merge v0.1.1
+```
+
+The button leaves `.github/workflows/ci.yml` out of your copy. When a release
+changes that file, as v0.1.1 does, `git merge` reports a conflict on it. Keep
+it out and finish the merge:
+
+```sh
+git rm .github/workflows/ci.yml
+git commit
+```
+
+Then push:
+
+```sh
 git push
 ```
+
+After the merge, apart from changes you made yourself, your copy differs from
+the release only in its Worker name (`wrangler.jsonc`, `package.json`), its
+`database_id` and that missing file.
 
 Your copy's `wrangler.jsonc` holds your real `database_id` (and
 `"workers_dev": false` if you added it): if `git merge` reports a conflict on
 those lines, keep your version of them. Secrets, the database, the Access variables and
 `ALLOWED_EMAILS` are kept.
+
 An update's Worker can need its database migration in place first. This path
 applies migrations before deploying only if the build's deploy command is
 `npm run deploy` (which migrates, then deploys); if your Workers Builds deploy
 command is different, apply the migrations first
-(`npx wrangler d1 migrations apply DB --remote`). Not yet confirmed on a real
-deployment. Push an update while no run is active, for the reasons given under
+(`npx wrangler d1 migrations apply DB --remote`).
+
+Updating a copy this way has run on a real account; an update with a new database migration has not.
+
+Push an update while no run is active, for the reasons given under
 the manual path's update steps below.
 
 ### Manually, from your computer
 
-Get the release and check its signature first (replace `v0.1.0` by the newest
+Get the release and check its signature first (replace `v0.1.1` by the newest
 release, see [CHANGELOG.md](../CHANGELOG.md)). The first line imports the
 maintainer's public key, once (see
 [Verifying a release](SECURITY.md#verifying-a-release)):
@@ -195,9 +252,9 @@ maintainer's public key, once (see
 <!-- signing: gpg -->
 ```sh
 curl -fsSL https://github.com/idhamsy.gpg | gpg --import
-git clone --branch v0.1.0 https://github.com/idhamsy/StorageRelay.git
+git clone --branch v0.1.1 https://github.com/idhamsy/StorageRelay.git
 cd StorageRelay
-git tag -v v0.1.0
+git tag -v v0.1.1
 ```
 
 <!-- signing: gpg -->
@@ -212,7 +269,7 @@ npm ci
 npx wrangler login
 ```
 
-`--branch v0.1.0` checked out that release's tag; `git switch -c deploy` gives
+`--branch v0.1.1` checked out that release's tag; `git switch -c deploy` gives
 your own changes a branch to live on.
 
 1. Create the database and write its id into `wrangler.jsonc`:
@@ -240,34 +297,39 @@ your own changes a branch to live on.
    answer `y`. It prints the Worker's URL, like
    `https://storagerelay.<your-subdomain>.workers.dev`.
 
-3. Add the two secrets. Each command asks for the value; paste a fresh
-   `openssl rand -base64 32` for each, and **save `MASTER_KEY`** first:
+3. Add the three secrets. Each command asks for a value. For `MASTER_KEY` and
+   `APP_SECRET`, paste a fresh `openssl rand -base64 32` each, and **save
+   `MASTER_KEY`** first. For `ALLOWED_EMAILS`, type the email address you sign
+   in to Cloudflare with.
 
    ```sh
    npx wrangler secret put MASTER_KEY
    npx wrangler secret put APP_SECRET
+   npx wrangler secret put ALLOWED_EMAILS
    ```
 
-4. [Protect it with Cloudflare Access](#protect-it-with-cloudflare-access),
-   and set the one address that may use it in `ALLOWED_EMAILS`: the app
-   shows "Setup required" until that is set too.
+4. [Protect it with Cloudflare Access](#protect-it-with-cloudflare-access): the app
+   shows "Setup required" until Access is on and all three values are set.
 
-To update later, in the same folder (replace `v0.1.0` by the release you are
-moving to), the same three steps. First, fetch and check the signature:
+To update later, in the same folder (replace `v0.1.1` by the release you are
+moving to), the same three steps. A manual install already shares this
+repository's history, so skip the button copy's one-time step.
+
+First, fetch and check the signature:
 
 <!-- signing: gpg -->
 ```sh
 git fetch origin --tags
-git tag -v v0.1.0
+git tag -v v0.1.1
 ```
 
 <!-- signing: gpg -->
 If `git tag -v` does not report a good signature from the maintainer's key,
 **stop: do not merge or deploy.** Second, read what changed
-(`git log -p HEAD..v0.1.0`). Third, only then:
+(`git log -p HEAD..v0.1.1`). Third, only then:
 
 ```sh
-git merge v0.1.0
+git merge v0.1.1
 ```
 
 then `npm ci` and `npm run deploy`. Deploy an update while no run is active
@@ -298,16 +360,19 @@ everything written after it.
 
 ## Protect it with Cloudflare Access
 
-The app **fails closed**: until Cloudflare Access is set up and the app is
-told which address may use it (`ALLOWED_EMAILS`, step 8 below), every page
-shows "Setup required" and every API call is refused, so nothing is
-reachable. Once it is set up, Access asks for your sign-in before any request
-reaches the Worker, and the Worker checks Access's signed token, and that its
-address is the allowed one, on every request as well.
+The app **fails closed**: until Cloudflare Access is on and the app is told
+which address may use it (`ALLOWED_EMAILS`), every page shows "Setup required"
+and every API call is refused, so nothing is reachable.
+
+Once it is set up, Access asks for your sign-in before any request reaches the
+Worker, and the Worker checks that sign-in, and that its address is the allowed
+one, on every request as well.
+
 The one exception is `GET` (or `HEAD`) of `/setup.css`, the fixed public
 stylesheet of the "Setup required", "Sign-in required" and "Not allowed"
-pages: it is served
-without a token, before and after setup, and nothing else is.
+pages: it is served without a sign-in, before and after setup, and nothing else
+is.
+
 API requests that another website makes your browser send are refused too:
 changes need the app's own origin, and reads that the browser marks as coming
 from another site or from a sibling host (another Worker on your
@@ -315,58 +380,92 @@ from another site or from a sibling host (another Worker on your
 `403 cross_site` ("Request refused: it came from another site"). Using the app
 in its own tab is never affected.
 
-1. In the Cloudflare dashboard, open **Workers & Pages** and select your
-   Worker (`storagerelay`, unless you named it differently). (If Zero Trust is not set up on your account yet, the
-   dashboard first walks you through it; the free plan is enough.)
-2. Open the **Access** tab and click **Protect this Worker behind Access**.
-3. Choose **All traffic**. Not "Previews only": that leaves the app itself
-   without Access, so it refuses every request.
-4. Under **Authentication policy**, choose **Cloudflare account** (fine while
-   you are the only member of your Cloudflare account), then click
+The "Setup required" page shows these steps too.
+
+1. In the Cloudflare dashboard, open **Workers & Pages** and select this
+   Worker. (If Zero Trust is not set up on your account yet, the dashboard
+   first walks you through it; the free plan is enough.)
+2. Open the **Security** tab and click **Enable access**.
+3. In **Manage Worker access**, set **Scope** to **All traffic**. Not
+   "Previews only": that leaves the app itself without Access, so the app shows
+   "Setup required".
+4. Under **Authentication policy**, choose **Cloudflare account**, then click
    **Apply Access**. Never choose **Email domain** with a public mail domain
    such as `gmail.com` or `outlook.com`: it lets in everyone with an address
    there.
-5. Before you set the app's variables, narrow the policy to your own address:
-   open the new application in **Zero Trust** → **Access** → **Applications**,
-   edit its policy so that it includes only **Emails** → your email address
-   (remove the Cloudflare account rule), and save.
-6. On that application's overview in **Zero Trust** → **Access** →
-   **Applications**, copy the **Application Audience (AUD) Tag**.
-7. Find your **team domain** in **Zero Trust** → **Settings** (Team name and
-   domain). It looks like `myteam.cloudflareaccess.com`.
-8. Back in the Worker, open **Settings** → **Variables and Secrets** and add three
-   variables of type **Text**:
-   - `ACCESS_TEAM_DOMAIN`: the team domain, without `https://` and without a
-     path, for example `myteam.cloudflareaccess.com`;
-   - `ACCESS_AUD`: the AUD tag;
-   - `ALLOWED_EMAILS`: the one email address that may use this app, for
-     example `you@example.com`.
+5. If `ALLOWED_EMAILS` is not set yet: open **Settings** > **Variables and
+   Secrets**, add a secret named `ALLOWED_EMAILS` with the email address you
+   sign in to Cloudflare with, and click **Deploy**.
 
-   Click **Deploy** to apply them.
-9. Open `https://storagerelay.<your-subdomain>.workers.dev` in a private
-   browser window. Access asks you to sign in, and then the app's **Setup**
-   checklist appears.
+   Only that address gets in,
+   whatever the Access policy allows. If `MASTER_KEY` or `APP_SECRET` is
+   missing, add it as a secret too.
+6. Open the Worker's URL again in a private browser window. Access asks you to
+   sign in, and then the app's **Setup** checklist appears.
 
 **Only the address in `ALLOWED_EMAILS` gets in**, whatever the Access policy
-admits (the "Cloudflare account" rule of step 4 admits every member of the
-account). It holds a whole address, compared without regard to the case of
-A-Z: no wildcards, no domains, and **exactly one** address. A missing or
-malformed value keeps "Setup required" for everyone, and that page names the
-problem (more than one address, with how many it found; an empty entry or a
-trailing comma; a `*`; a space or an invisible character; something that is
-not a whole address, double quotes, `<…>` or `mailto:` included; too long); it
-never shows the value. Someone who signs in through Access with an address
-other than the allowed one sees "Not allowed" with the address they signed in
-with and a sign-out link, and the refusal is recorded in the audit log (at
-most once per address per hour; read it with
+admits (the "Cloudflare account" policy admits every member of your Cloudflare
+account). The app trusts the address Access reports, so use only an identity
+provider that verifies email addresses.
+
+It holds a whole address, compared without regard to the case of A-Z: no
+wildcards, no domains, and **exactly one** address.
+
+A missing or malformed value keeps "Setup required" for everyone, and that page
+names the problem; it never shows the value. The problems it names:
+
+- more than one address, with how many it found;
+- an empty entry or a trailing comma;
+- a `*`;
+- a space or an invisible character;
+- something that is not a whole address, double quotes, `<…>` or `mailto:`
+  included;
+- too long.
+
+Someone who signs in through Access with an address other than the allowed one
+sees "Not allowed" with the address they signed in with and a sign-out link.
+
+The refusal is recorded in the audit log (at most once per address per hour;
+read it with
 `npx wrangler d1 execute DB --remote --command "SELECT at, actor FROM audit WHERE action = 'access.refused'"`).
-`ALLOWED_EMAILS` may also be set as a secret instead of a Text variable; the
-app reads it the same way. The local preview with `DEV_BYPASS_ACCESS` needs
-no address (see [Local preview](development.md#local-preview)).
+
+`ALLOWED_EMAILS` may be a secret or a Text variable; the app reads it the same
+way. The local preview with `DEV_BYPASS_ACCESS` needs no address (see
+[Local preview](development.md#local-preview)).
+
+The Worker does not need to know your Zero Trust team domain or the
+application's AUD tag: Cloudflare tells it, with each request, whether Access
+checked the request and who signed in.
 
 Protecting the Worker this way covers every address that serves it: its
 `workers.dev` address, routes, custom domains and previews, all under one AUD
 tag. That is why the app keeps `workers.dev` on by default.
+
+### If you deployed v0.1.0
+
+A deployment made with v0.1.0 has two more variables, `ACCESS_TEAM_DOMAIN` and
+`ACCESS_AUD`. While both are set, the app checks Access's signed token against
+them on every request, and an update needs no change to your Access set-up.
+
+To use the shorter set-up instead, delete both variables (both, not one: with
+only one the app shows "Setup required") and click **Deploy**. Deleting them
+also removes the check of your Access application's AUD tag: any Access
+application of your account that covers the address then counts.
+
+To go back to v0.1.0 later, both variables must be set again first: v0.1.0 does
+not work without them.
+
+To set them, add two variables of type **Text** in the Worker's **Settings** >
+**Variables and Secrets**, then click **Deploy**:
+
+- `ACCESS_TEAM_DOMAIN`: your team domain, from **Zero Trust** > **Settings**,
+  without `https://` and without a path, for example
+  `myteam.cloudflareaccess.com`.
+- `ACCESS_AUD`: the **Application Audience (AUD) Tag**, from the application's
+  overview in **Zero Trust** > **Access** > **Applications**.
+
+A copy made with the Deploy to Cloudflare button needs a
+[one-time step](#with-the-deploy-to-cloudflare-button) before its first update.
 
 ### One user
 
@@ -380,15 +479,17 @@ storage of its own. Someone else who wants to use StorageRelay deploys their
 own copy, with their own `MASTER_KEY`.
 
 To hand the app to another address, change `ALLOWED_EMAILS` in the Worker's
-**Variables and Secrets** and the Access policy in Zero Trust (step 5 above)
-to the new address, and click **Deploy** to apply the variable. The new
-address gets everything that is here; the old one is refused at its next
+**Variables and Secrets**, and make sure the Access policy lets the new address
+sign in; the new address gets everything that is here.
+
+Click **Deploy** to apply the change. The old address is refused at its next
 request. Nothing is copied, split or reset, and the audit log keeps the old
-address on what it did. `MASTER_KEY` does not change, so hand that over too,
-and consider reconnecting or removing the storage accounts the new person
-should not reach. Emails keep going to the **To** address in **Settings →
-Notifications** until it is changed there (see
-[Email notifications](notifications.md#email-notifications)).
+address on what it did.
+
+`MASTER_KEY` does not change, so hand that over too, and consider reconnecting
+or removing the storage accounts the new person should not reach. Emails keep
+going to the **To** address in **Settings → Notifications** until it is changed
+there (see [Email notifications](notifications.md#email-notifications)).
 
 Scheduled jobs run whoever the user is, and they keep running while the app
 shows "Setup required".
@@ -400,13 +501,16 @@ automatically. Still, whenever you add one:
 
 - Open each address in a private browser window and check that Access asks you
   to sign in before anything else appears.
-- Do **not** create a separate Access application for that hostname in Zero
-  Trust. A hostname application takes precedence over the Worker-level one and
-  has a different AUD tag, so the app answers "Sign-in required" there.
-- Even an address that Access does not cover stays closed: the Worker only
-  accepts a valid Access token for the AUD in `ACCESS_AUD`, **for the address
-  in `ALLOWED_EMAILS`**, and shows "Setup required", "Sign-in required" or
-  "Not allowed" instead of your data.
+- If you set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`, do **not** create a
+  separate Access application for that hostname in Zero Trust. A hostname
+  application takes precedence over the Worker-level one and has a different
+  AUD tag, so the app answers "Sign-in required" there.
+- Without those two variables, a hostname application in front of the app is
+  not tested. It should count as Access too. In every case, only the address in
+  `ALLOWED_EMAILS` gets in.
+- Even an address that Access does not cover stays closed: there the app shows
+  "Setup required" instead of your data. With `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`
+  set, it shows "Sign-in required" instead.
 - If you want only your custom domain, turn `workers.dev` off: **Settings** →
   **Domains & Routes** → `workers.dev` → **Disable**, **and** add
   `"workers_dev": false` to `wrangler.jsonc` in your copy of the repository.

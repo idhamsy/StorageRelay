@@ -51,7 +51,6 @@ interface WranglerConfig {
   keep_vars?: boolean;
   preview_urls?: boolean;
   limits: { cpu_ms: number; subrequests: number };
-  assets: Record<string, unknown>;
   d1_databases: { binding: string; database_name: string; database_id: string; migrations_dir: string }[];
   triggers: { crons: string[] };
   workflows: { name: string; binding: string; class_name: string; limits: { steps: number } }[];
@@ -91,13 +90,14 @@ describe("wrangler.jsonc", () => {
     expect(wrangler.limits).toEqual({ cpu_ms: 300000, subrequests: 10000000 });
   });
 
-  it("serves the SPA through the Worker first, so Access is checked on every asset but the setup stylesheet", () => {
-    expect(wrangler.assets).toEqual({
-      directory: "./dist/client",
-      binding: "ASSETS",
-      run_worker_first: true,
-      not_found_handling: "single-page-application",
-    });
+  it("declares no `assets` block and no `ASSETS` binding: the UI is in the bundle, behind the Access check", () => {
+    // Static Assets in front of the Worker would also hide `ctx.access` from it.
+    expect(keysDeep(wrangler)).not.toContain("assets");
+    expect(wranglerSource).not.toContain("ASSETS");
+  });
+
+  it("declares no `access` block: it would simulate a signed-in person under wrangler dev", () => {
+    expect(keysDeep(wrangler)).not.toContain("access");
   });
 
   it("binds D1 as DB with a placeholder id the deploy button replaces", () => {
@@ -132,8 +132,8 @@ describe("wrangler.jsonc", () => {
   });
 
   it("keeps the Access vars set in the dashboard across deploys, and serves no preview URLs", () => {
-    // Without keep_vars, every `wrangler deploy` (and every Workers Builds push) would delete
-    // ACCESS_TEAM_DOMAIN / ACCESS_AUD and lock the app behind the setup page again.
+    // Without keep_vars, every `wrangler deploy` (and every Workers Builds push) would delete the
+    // variables of a v0.1.0 deployment and lock the app behind the setup page again.
     expect(wrangler.keep_vars).toBe(true);
     expect(wrangler.preview_urls).toBe(false);
   });
@@ -165,14 +165,28 @@ describe("wrangler.jsonc", () => {
 describe(".dev.vars.example", () => {
   const entries = dotenvEntries(devVarsExample);
 
-  it("lists exactly the two secrets the deploy button prompts for, with no value", () => {
+  it("lists exactly the three values the Deploy page asks for, with no value", () => {
     expect(entries).toEqual([
       ["MASTER_KEY", ""],
       ["APP_SECRET", ""],
+      ["ALLOWED_EMAILS", ""],
     ]);
   });
 
+  it("says what ALLOWED_EMAILS is, right above it", () => {
+    expect(devVarsExample).toContain(
+      "# The one email address that may use the deployed app: the address you sign in to Cloudflare\n" +
+        "# with. A whole address: no wildcards, no domains, no second address.\n" +
+        "# Local preview with DEV_BYPASS_ACCESS=true does not need it: leave it empty there.\n" +
+        "ALLOWED_EMAILS=\n",
+    );
+  });
+
   it("explains how to generate the keys and warns to keep MASTER_KEY", () => {
+    expect(devVarsExample).toContain(
+      "# MASTER_KEY and APP_SECRET are each base64 of 32 random bytes; generate each with: openssl rand -base64 32\n",
+    );
+    expect(devVarsExample).not.toContain("Each value is");
     expect(devVarsExample).toContain("openssl rand -base64 32");
     expect(devVarsExample).toContain("SAVE MASTER_KEY");
   });
@@ -244,18 +258,32 @@ describe("package.json", () => {
     ]);
   });
 
-  it("describes the five values the user supplies", () => {
+  it("describes the three values the user supplies", () => {
     const bindings = pkg.cloudflare?.bindings ?? {};
-    expect(Object.keys(bindings).sort()).toEqual(["ACCESS_AUD", "ACCESS_TEAM_DOMAIN", "ALLOWED_EMAILS", "APP_SECRET", "MASTER_KEY"]);
+    expect(Object.keys(bindings).sort()).toEqual(["ALLOWED_EMAILS", "APP_SECRET", "MASTER_KEY"]);
     for (const [name, binding] of Object.entries(bindings)) {
       expect(binding.description, name).toEqual(expect.stringMatching(/\S/));
     }
     expect(bindings["MASTER_KEY"]?.description).toContain("openssl rand -base64 32");
     expect(bindings["APP_SECRET"]?.description).toContain("openssl rand -base64 32");
+    expect(bindings["ALLOWED_EMAILS"]?.description).toBe(
+      "The one email address that may use this app: the address you sign in to Cloudflare with. A whole address: no wildcards, no domains, no second address. Only this address gets in.",
+    );
   });
 
-  it("deploys by building, migrating D1 by binding name, then deploying", () => {
-    expect(pkg.scripts["deploy"]).toBe("npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy");
+  it("deploys by building, checking the embedded web UI, migrating D1 by binding name, then deploying", () => {
+    expect(pkg.scripts["deploy"]).toBe(
+      "npm run build && node scripts/embed-ui.mjs --check && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    );
+  });
+
+  it("the web build embeds the UI, and every script that needs the module makes sure it exists", () => {
+    // Inline, not `pre…` scripts: .npmrc's ignore-scripts=true would skip those.
+    expect(pkg.scripts["build:web"]).toBe("vite build && node scripts/embed-ui.mjs");
+    for (const name of ["typecheck", "test", "test:watch", "dev"]) {
+      expect(pkg.scripts[name], name).toMatch(/^node scripts\/embed-ui\.mjs --ensure && /);
+    }
+    expect(gitignoreSource.split("\n")).toContain("src/ui/embedded.gen.ts");
   });
 
   it("previews with the local database migrated first", () => {
@@ -267,7 +295,7 @@ describe("package.json", () => {
   it("dev and preview bind 127.0.0.1 only", () => {
     // (B I1) Under `wrangler dev` the dev-bypass condition is client-controlled (Miniflare keeps a
     // CF-Connecting-IP the client sent): the bind address is the control (src/auth/access.ts).
-    expect(pkg.scripts["dev"]).toBe("wrangler dev --ip 127.0.0.1");
+    expect(pkg.scripts["dev"]).toBe("node scripts/embed-ui.mjs --ensure && wrangler dev --ip 127.0.0.1");
     expect(pkg.scripts["preview"]).toBe(
       "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --ip 127.0.0.1",
     );

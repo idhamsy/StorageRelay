@@ -3,7 +3,7 @@
  * Remotes page's note on a remote of an unknown type and the heading of a settings export's notes
  * (pure; tested in test/web/text.test.ts). Server messages are lowercase sentence fragments;
  * every text here is rendered by React as text, never as HTML, and no path or email address is
- * part of any of them.
+ * part of any of them, except the visitor's own address in `signedInLine`.
  *
  * A verify run's findings arrive as run items whose `error` is the fixed sentence of the
  * finding's code and whose `status` says what kind of finding it is (failed = damaged, skipped =
@@ -193,6 +193,49 @@ export function oneUserLine(allowedEmailSet: boolean, throughAccess: boolean): s
   return throughAccess
     ? "This app has one user: you. Only the address in ALLOWED_EMAILS gets in, and everything here (remotes, jobs, backups) belongs to this deployment, not to a person."
     : "This app has one user: only the address in ALLOWED_EMAILS gets into the deployed app.";
+}
+
+/** Setup step 1's title, by how the visitor got in; the bare name when that is not known. */
+export function accessStepTitle(identity: Identity | null): string {
+  if (identity === null) return "Cloudflare Access";
+  return identity.mode === "access" ? "Protected by Cloudflare Access" : "Cloudflare Access is not checked here";
+}
+
+/** A piece of a line, and how the page marks it up: the address strong, a host name as code. */
+export interface TextPart {
+  text: string;
+  as?: "strong" | "code";
+}
+
+/** Setup step 1: who is signed in, and through what. Empty when that is not known. */
+export function signedInLine(identity: Identity | null): readonly TextPart[] {
+  if (identity === null) return [];
+  if (identity.mode === "dev") {
+    return [{ text: "Development mode — signed in through the local bypass, not Cloudflare Access." }];
+  }
+  return [
+    { text: "Signed in as " },
+    { text: identity.email, as: "strong" },
+    { text: " through " },
+    identity.teamDomain === null ? { text: "Cloudflare Access" } : { text: identity.teamDomain, as: "code" },
+  ];
+}
+
+/** Setup step 1 in the dev bypass: what the deployed app needs. Null for any other visitor. */
+export function devBypassLine(identity: Identity | null): string | null {
+  return identity?.mode === "dev"
+    ? "You are in through the local development bypass. Before you deploy, turn on Cloudflare Access for the Worker and set ALLOWED_EMAILS, or the deployed app refuses every request."
+    : null;
+}
+
+/** Settings → Access: the two optional variables. The domain is shown only as the identity has it. */
+export function accessRow(identity: Identity | null, accessConfigured: boolean): { teamDomain: TextPart; audience: string } {
+  const none = "Not set (not needed)";
+  const domain = identity?.mode === "access" ? identity.teamDomain : null;
+  return {
+    teamDomain: domain === null ? { text: accessConfigured ? "Set" : none } : { text: domain, as: "code" },
+    audience: accessConfigured ? "Set ✓" : none,
+  };
 }
 
 /**

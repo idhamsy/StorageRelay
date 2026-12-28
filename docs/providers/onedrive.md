@@ -5,10 +5,10 @@ you register in your own Microsoft Entra tenant. A OneDrive remote can be a job'
 destination, with multipart uploads, previous versions and mirror deletions (with encrypted
 names). Personal Microsoft accounts and work or school accounts (OneDrive for Business) both work.
 
-**Status: beta.** OneDrive has run on a real account only as a source: backups to Koofr
+**Status: beta.** As a source, OneDrive has run on a real account: backups to Koofr
 (the first cancelled early by the maintainer, later ones timed for speed) and, on 2026-12-01,
-one complete backup of a folder of 135 files (4.2 GB) to Dropbox. It has not been a destination
-on a real account. Every other
+one complete backup of a folder of 135 files (4.2 GB) to Dropbox. As a destination, it has run
+with files up to 12 MiB. Every other
 OneDrive test ran against the app's in-memory fake (`test/fakes/fake-graph.ts`).
 [What has been tested](../tested.md) has the list.
 

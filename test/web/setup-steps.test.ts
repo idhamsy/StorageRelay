@@ -3,12 +3,44 @@
 // the jobs: the page shows whenever the shell's own job check is still loading or failed. The
 // page now reads the job list itself (web/src/setup-steps.ts decides each step's status).
 import { describe, expect, it } from "vitest";
-import { jobsExist, jobsLine, SETUP_DONE_LEDE, SETUP_LEDE, setupLede, setupSteps } from "../../web/src/setup-steps.js";
+import type { Identity } from "../../web/src/api.js";
+import { accessStep, jobsExist, jobsLine, SETUP_DONE_LEDE, SETUP_LEDE, setupLede, setupSteps } from "../../web/src/setup-steps.js";
 
 /** The Setup page's source, as text (inlined by Vite at test time). */
 const setupPage = Object.values(
   import.meta.glob("../../web/src/pages/Setup.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>,
 )[0];
+
+describe("accessStep (step 1)", () => {
+  const platform: Identity = { mode: "access", email: "you@example.com", teamDomain: null };
+  const token: Identity = { mode: "access", email: "you@example.com", teamDomain: "myteam.cloudflareaccess.com" };
+  const dev: Identity = { mode: "dev" };
+
+  it.each<[string, Identity | null, boolean, boolean, ReturnType<typeof accessStep>]>([
+    ["platform mode", platform, false, true, { status: "done", throughAccess: true, showOneUser: true }],
+    ["platform mode, no valid address", platform, false, false, { status: "warn", throughAccess: true, showOneUser: true }],
+    ["token mode", token, true, true, { status: "done", throughAccess: true, showOneUser: true }],
+    ["token mode, no valid address", token, true, false, { status: "warn", throughAccess: true, showOneUser: true }],
+    ["dev bypass, variables set", dev, true, true, { status: "done", throughAccess: false, showOneUser: true }],
+    ["dev bypass, variables set, no valid address", dev, true, false, { status: "warn", throughAccess: false, showOneUser: true }],
+    ["dev bypass, no variables", dev, false, true, { status: "warn", throughAccess: false, showOneUser: false }],
+    ["dev bypass, nothing set", dev, false, false, { status: "warn", throughAccess: false, showOneUser: false }],
+    ["no identity, variables set", null, true, true, { status: "warn", throughAccess: false, showOneUser: false }],
+    ["no identity, nothing set", null, false, false, { status: "warn", throughAccess: false, showOneUser: false }],
+  ])("%s", (_name, identity, accessConfigured, allowedEmailSet, expected) => {
+    expect(accessStep({ identity, accessConfigured, allowedEmailSet })).toEqual(expected);
+  });
+
+  it("before the settings answer it is checking, after a failure it needs attention", () => {
+    expect(accessStep("loading")).toEqual({ status: "pending", throughAccess: false, showOneUser: false });
+    expect(accessStep("error")).toEqual({ status: "warn", throughAccess: false, showOneUser: false });
+  });
+
+  it("the Setup page takes step 1 from accessStep and decides nothing from accessConfigured itself", () => {
+    expect(setupPage).toContain("accessStep(");
+    expect(setupPage).not.toContain("accessConfigured");
+  });
+});
 
 describe("setupSteps", () => {
   it("jobs exist: step 4 is done and no step is current, whatever the remotes' check says", () => {

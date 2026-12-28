@@ -17,25 +17,19 @@
       "APP_SECRET": {
         "description": "Protects the storage credentials the app stores. Generate with `openssl rand -base64 32` (a different value from `MASTER_KEY`)."
       },
-      "ACCESS_TEAM_DOMAIN": {
-        "description": "Set after deploy, as a Worker variable: your Zero Trust team domain, like `myteam.cloudflareaccess.com` (Zero Trust → Settings). No `https://`, no path."
-      },
-      "ACCESS_AUD": {
-        "description": "Set after deploy, as a Worker variable: the **Application Audience (AUD) tag** of the Cloudflare Access application that protects this Worker (Zero Trust → Access → Applications → your app)."
-      },
       "ALLOWED_EMAILS": {
-        "description": "Set after deploy, as a Worker variable: the one email address that may use this app (yours). A whole address: no wildcards, no domains, no second address. Without it the app stays on \"Setup required\"."
+        "description": "The one email address that may use this app: the address you sign in to Cloudflare with. A whole address: no wildcards, no domains, no second address. Only this address gets in."
       }
     }
   },
   "scripts": {
-    "test": "node --disable-warning=DEP0040 node_modules/vitest/vitest.mjs run",
-    "test:watch": "node --disable-warning=DEP0040 node_modules/vitest/vitest.mjs",
-    "typecheck": "tsc -b packages/crypto packages/cli && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "node scripts/embed-ui.mjs --ensure && node --disable-warning=DEP0040 node_modules/vitest/vitest.mjs run",
+    "test:watch": "node scripts/embed-ui.mjs --ensure && node --disable-warning=DEP0040 node_modules/vitest/vitest.mjs",
+    "typecheck": "node scripts/embed-ui.mjs --ensure && tsc -b packages/crypto packages/cli && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "build": "tsc -b packages/crypto packages/cli && npm run build:web",
-    "build:web": "vite build",
-    "dev": "wrangler dev --ip 127.0.0.1",
-    "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "build:web": "vite build && node scripts/embed-ui.mjs",
+    "dev": "node scripts/embed-ui.mjs --ensure && wrangler dev --ip 127.0.0.1",
+    "deploy": "npm run build && node scripts/embed-ui.mjs --check && wrangler d1 migrations apply DB --remote && wrangler deploy",
     "check:deps": "node scripts/check-dep-age.mjs",
     "preview": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --ip 127.0.0.1",
     "lint": "biome lint .",
@@ -45,7 +39,7 @@
   "dependencies": {
     "aws4fetch": "1.0.20",
     "cpu-features": "file:./vendor/cpu-features-stub",
-    "hono": "4.13.16",
+    "hono": "4.13.26",
     "jose": "6.2.13",
     "react": "19.1.10",
     "react-dom": "19.1.10",

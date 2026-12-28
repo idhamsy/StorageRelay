@@ -30,10 +30,14 @@
  *   is wide (`smallWidthFor`): its files of at most 4 MiB (SMALL_FILE_BYTES) run first, up to the
  *   smaller of the source's `smallReads` and the destination's `smallWrites` (1..6) at once, each
  *   read whole into memory before it is written; then the larger files, `job.concurrency` at a
- *   time, streamed. A job with `concurrency` 1, and every other attempt, runs all its files
- *   `job.concurrency` at a time, streamed, as before. A batch step that needed a retry of either
- *   kind (a `batch:<i>~2` ran, or the platform retried the step's first try after it died: that
- *   attempt runs narrow and its result says `late`) counts as retried, except a slow try's
+ *   time, streamed. A job with `concurrency` 1, and a first try in an instance turned narrow
+ *   (below), runs all its files `job.concurrency` at a time, streamed, as before. A retry of
+ *   either kind, and an attempt that took items over, runs them one at a time, streamed
+ *   (`fileWidthFor`: the attempt before it may still be running and holding memory); once
+ *   RETRY_START_MIN (30) minutes of the step are gone it starts no further file and ends, and the
+ *   next batch step takes the rest over. A batch step that needed a retry of either kind (a
+ *   `batch:<i>~2` ran, or the platform retried the step's first try after it died: that
+ *   attempt's result says `late`) counts as retried, except a slow try's
  *   retry (`StepTooSlow`, "A file alone in its attempt" below: the step stopped the file
  *   itself; `countsAsRetried`); once 2 of an instance's last 10 batch steps were retried its
  *   later batch steps are narrow too, until 10 batch steps in a row were clean (`narrowAfter`,
@@ -310,6 +314,12 @@ const SCAN_BUDGET = { maxEntries: 2000 };
 const PLAN_BUDGET = { maxItems: 500 };
 const BATCH_FILES = 50;
 const BATCH_BYTES = 1024 * MiB;
+/**
+ * Minutes from its start after which a batch attempt that copies one file at a time because it is
+ * a retry or a takeover starts no further file (v0.1.1): half of STEP_CONFIG's hour. It then ends
+ * as a finished step; the files it left stay `active` and the next `batch:<i>` takes them over.
+ */
+const RETRY_START_MIN = 30;
 const SWEEP_PAGE = 200;
 const SWEEP_CONCURRENCY = 4;
 const ABORT_PAGE = 50;
@@ -553,11 +563,32 @@ export function countsAsRetried(r: { retry?: unknown; late?: unknown }): boolean
 const isWidth = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0;
 
 /**
- * Small files a batch attempt transfers at once. `job.concurrency` (today's step) when `narrow`
- * is true, when the attempt is not the first of both kinds (`attempt` !== 1, or `platformAttempt`
- * !== 1, absent included), when it took items over, when `job.concurrency` is 1, or when either
- * capability is missing or not a positive integer; else the larger of `job.concurrency` and
- * min(src.smallReads, dst.smallWrites, MAX_SMALL_CONCURRENCY) (plan R2–R4, R21).
+ * Files a batch attempt transfers at once outside the small lane: `job.concurrency`, or 1 for a
+ * retry of either kind (`attempt` or `platformAttempt` past 1) and for an attempt that took items
+ * over (v0.1.1): the attempt before it may still be running in this isolate, and the two hold
+ * their buffers together (the memory comment in `batch`). An absent `platformAttempt` alone is
+ * not a retry: one that finds items left behind is a takeover anyway.
+ */
+export function fileWidthFor(
+  job: Pick<Job, "concurrency">,
+  attempt: number,
+  platformAttempt: number | undefined,
+  tookOver: boolean,
+): number {
+  return isAgain(attempt, platformAttempt, tookOver) ? 1 : job.concurrency;
+}
+
+/** Whether a batch attempt is a retry of either kind or took items over (see `fileWidthFor`). */
+const isAgain = (attempt: number, platformAttempt: number | undefined, tookOver: boolean): boolean =>
+  attempt !== 1 || (platformAttempt ?? 1) !== 1 || tookOver;
+
+/**
+ * Small files a batch attempt transfers at once. `fileWidthFor` (1 on a retry or a takeover, else
+ * `job.concurrency`) when `narrow` is true, when the attempt is not the first of both kinds
+ * (`attempt` !== 1, or `platformAttempt` !== 1, absent included), when it took items over, when
+ * `job.concurrency` is 1, or when either capability is missing or not a positive integer; else
+ * the larger of `job.concurrency` and min(src.smallReads, dst.smallWrites, MAX_SMALL_CONCURRENCY)
+ * (plan R2–R4, R21).
  */
 export function smallWidthFor(
   job: Pick<Job, "concurrency">,
@@ -568,7 +599,7 @@ export function smallWidthFor(
   tookOver: boolean,
   narrow: boolean,
 ): number {
-  const today = job.concurrency;
+  const today = fileWidthFor(job, attempt, platformAttempt, tookOver);
   if (narrow || tookOver || attempt !== 1 || platformAttempt !== 1 || today === 1) return today;
   const reads = src?.smallReads;
   const writes = dst?.smallWrites;
@@ -928,11 +959,21 @@ export async function createContinuation(
   }
 }
 
-async function forEachLimit<T>(items: readonly T[], limit: number, fn: (item: T) => Promise<unknown>): Promise<void> {
+/**
+ * `fn` over `items`, `limit` at a time; the first error is thrown once all have settled. `stop`,
+ * asked before each item but the first with the number not started yet: true starts no more.
+ */
+async function forEachLimit<T>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<unknown>,
+  stop?: (left: number) => boolean,
+): Promise<void> {
   let next = 0;
   let first: { err: unknown } | null = null;
   const worker = async () => {
     while (next < items.length) {
+      if (next > 0 && stop?.(items.length - next) === true) return;
       const item = items[next++]!;
       try {
         await fn(item);
@@ -1835,9 +1876,9 @@ class Flow {
   /**
    * One whole-file batch (see the header). `attempt`: the Workflow's own attempt of the step (1
    * for `batch:<i>`); `platformAttempt`: `step.do`'s `ctx.attempt`; `narrow`: this instance has
-   * turned the small lane off (plan R21). Only these, the takeover and the job decide the width
-   * (`smallWidthFor`). `moveF`: this instance's `transfer-start` probe said yes (S3), so a new
-   * file's MOVE may go with Overwrite: F (`moveRefusesExisting`).
+   * turned the small lane off (plan R21). Only these, the takeover and the job decide the widths
+   * (`fileWidthFor`, `smallWidthFor`). `moveF`: this instance's `transfer-start` probe said
+   * yes (S3), so a new file's MOVE may go with Overwrite: F (`moveRefusesExisting`).
    */
   private async batch(
     ctx: TransferCtx,
@@ -1914,8 +1955,9 @@ class Flow {
     // memory before the destination is called (`bufferUpTo`: one request in flight per file,
     // plan R6); when every one of them has settled, the larger files run `job.concurrency` at a
     // time, streamed. The lanes never overlap (R5), and a small lane that throws starts no large
-    // one: the retry takes its items over, narrow. Any other attempt is today's step: one pass
-    // over all items, `job.concurrency` at a time, streamed, the same calls in the same order.
+    // one: the retry takes its items over. Any other attempt is one pass over all items,
+    // streamed, `fileWidthFor` at a time: `job.concurrency` on a first try, 1 on a retry or a
+    // takeover (v0.1.1).
     //
     // Memory (plan "Memory"). Per small file in flight: the source buffer B (≤ 4 MiB), the
     // pipeline P (encrypt chunk 1 MiB + tag, the piece holdBack withholds, one queued piece:
@@ -1942,18 +1984,38 @@ class Flow {
     // A Google document scanned at 4 MiB or less whose export size is adopted larger at transfer
     // time (Plan 3C D19) stays in the small lane but is streamed, not read into memory (`bufferUpTo`
     // compares the size adopted); at Drive's width 3 that is today's concurrency-3 case (exports
-    // held within MAX_HELD_EXPORT_BYTES, about 63 MiB to Graph), so the bound holds.
-    // The large lane starts only after every small file settled and is today's code: a Drive or
-    // OneDrive write holds one fragment buffer (8 MiB; 10 MiB on Graph) plus the request's copy,
-    // a OneDrive simple upload its body (≤ 4 MiB), job.concurrency (≤ 3) at a time; a Drive
-    // source's exports stay within the provider instance's 30 MiB (gdrive-export.ts
-    // MAX_HELD_EXPORT_BYTES); worst case three 10 MiB documents to Graph, about 63 MiB (Plan 3C
-    // Task 10). So one batch attempt holds at most about 64 MiB. A stale attempt that goes on
-    // beside its retry (the fence's case): a stale wide attempt (≤ 64 MiB) beside its retry, which
-    // is never wide (≤ 63 MiB), about 127 MiB against 63 + 63 = 126 MiB today, both at the
-    // isolate's limit (128 MB); the retry being narrow is what keeps it from being 128. Not
-    // counted: the isolate's own baseline and buffers the collector has not released yet. Parts
-    // run one at a time elsewhere.
+    // held within MAX_HELD_EXPORT_BYTES), the large lane's arithmetic below.
+    // The large lane starts only after every small file settled. Per file in flight, streamed (no
+    // B): P ≤ 3; D as above, but OneDrive and Drive hold a whole fragment (10 MiB on Graph, 8 on
+    // Drive) plus the request's copy, 20 and 16 MiB, and Dropbox a simple upload's body and its
+    // copy, 8 (≤ 4 MiB each); S ≤ 1, an SFTP source 2, a Drive export ≤ 10 (its pieces are let go
+    // as the fragment fills, so on the way to OneDrive or Drive it is not added to D). At
+    // job.concurrency 3: OneDrive 3 × (3 + 20 + 1) = 72 MiB (75 from SFTP), Drive 3 × (3 + 16 + 1)
+    // = 60 (63 from SFTP), Dropbox 3 × (3 + 8 + 1) = 36 (39 from SFTP); with documents from Drive,
+    // SFTP 45, and WebDAV, S3, pCloud and Dropbox 42. (Plan 3C Task 10's "about 63 MiB" for three
+    // documents to Graph left the pipeline P out.)
+    //
+    // A stale attempt that goes on beside its retry (the fence's case): the retry copies one file
+    // at a time (`fileWidthFor`, v0.1.1), streamed, so beside a first try at its worst (the larger
+    // of its two lanes, never both) the two hold, in MiB, from an ordinary source / from SFTP:
+    //   to WebDAV, S3, pCloud:  54 + (3 + 1 + 1) = 59     / 48 + 6 = 54
+    //   to SFTP:                40 + (3 + 2 + 1) = 46     / 36 + 7 = 43
+    //   to Dropbox:             36 + (3 + 8 + 1) = 48     / 39 + 13 = 52
+    //   to Google Drive:        60 + (3 + 16 + 1) = 80    / 63 + 21 = 84
+    //   to OneDrive:            72 + (3 + 20 + 1) = 96    / 75 + 25 = 100
+    // From Google Drive, a document one at a time adds S = 10 to a destination that streams:
+    // to WebDAV, S3, pCloud, Dropbox 42 + 14 = 56, SFTP 45 + 15 = 60, Drive and OneDrive as above.
+    // All under the isolate's limit (128 MB); with a retry at job.concurrency 3 the last row
+    // would be 72 + 72 = 144 / 150.
+    // Not counted: the isolate's own baseline and buffers the collector has not released yet; a
+    // second stale attempt (one more file each); a stale attempt that still runs when a later
+    // step's first try starts (two first tries side by side, as before v0.1.1); and documents a
+    // Drive source exported for a stat that then refused them (changed since the scan), which stay
+    // held, unread, until the instance's budget needs the room (MAX_HELD_EXPORT_BYTES, 30 MiB per
+    // provider instance: at most that much more in each attempt). Parts run one at a time elsewhere.
+    // Also outside this sum: the Worker's own script holds the web UI, about 0.6 MB of source in
+    // every isolate and up to about 2 MB once served (estimates; gate G1 of the plan
+    // 2026-12-22-ctx-access measures them).
     // An item this attempt loses meanwhile answers "lost" and records nothing; answers are ignored.
     // `smallUpTo`: the step's timing counts files of at most SMALL_FILE_BYTES apart from larger
     // ones (`file.small`, `file.large`), wide or narrow; it changes nothing else.
@@ -1970,10 +2032,12 @@ class Flow {
         : {}),
     };
     const width = smallWidthFor(ctx.job, ctx.src.capabilities, ctx.dst.capabilities, attempt, platformAttempt, tookOver, narrow);
-    const wide = width > ctx.job.concurrency;
+    const most = fileWidthFor(ctx.job, attempt, platformAttempt, tookOver);
+    const wide = width > most;
     // The Workflow's first try, retried by the platform (the attempt before it died: a timeout, a
-    // crash, the isolate's memory), that would otherwise have been wide: it runs narrow and says
-    // so in its result (`late`), and R21 counts it as a retried step (`attempts`' `onRetry`).
+    // crash, the isolate's memory), that would otherwise have been wide: it runs one file at a
+    // time and says so in its result (`late`), and R21 counts it as a retried step (`attempts`'
+    // `onRetry`).
     const late =
       attempt === 1 &&
       platformAttempt !== 1 &&
@@ -2004,7 +2068,19 @@ class Flow {
       t.count("wide", width);
     }
     if (wide) await forEachLimit(small, width, each(buffering));
-    await forEachLimit(large, ctx.job.concurrency, each(mine));
+    // A retry or a takeover, one file at a time, could need more than the step's hour where
+    // several at once would not: past RETRY_START_MIN it starts no further file and the step ends
+    // clean. What it left is still `active` with its claim, so the next batch step takes it over
+    // (one at a time again, with an hour of its own). Every such step starts at least one file.
+    // When one file keeps failing and every retry also hits this stop, batch-fail can
+    // mark files the last attempts never reached; the next run tries them again.
+    const again = isAgain(attempt, platformAttempt, tookOver);
+    const stop = (left: number) => {
+      if (clock() - stepStarted < RETRY_START_MIN * 60_000) return false;
+      t?.count("files", -left); // the line counts the files the attempt started
+      return true;
+    };
+    await forEachLimit(large, most, each(mine), again ? stop : undefined);
     const out: Out = { done: false };
     if (late) out.late = true;
     // The same counts in the step's own result (`t`, a short string), readable with `wrangler

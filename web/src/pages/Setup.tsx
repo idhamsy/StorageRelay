@@ -11,8 +11,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ApiFailure, getSettings, listJobs, listRemotes, type PublicRemote, type Settings } from "../api.js";
 import { useAppState } from "../app-context.js";
 import { Link } from "../router.js";
-import { jobsExist, jobsLine, type Loaded, setupLede, setupSteps, type StepStatus } from "../setup-steps.js";
-import { oneUserLine } from "../text.js";
+import { accessStep, jobsExist, jobsLine, type Loaded, setupLede, setupSteps, type StepStatus } from "../setup-steps.js";
+import { accessStepTitle, devBypassLine, oneUserLine, signedInLine } from "../text.js";
 
 type Load<T> = { state: "loading" } | { state: "ok"; value: T } | { state: "error"; message: string };
 
@@ -79,16 +79,23 @@ function namesOf(remotes: PublicRemote[]): string {
   return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }
 
-/** The mockup's "Signed in as you@company.com through myteam.cloudflareaccess.com". */
+/** "Signed in as you@example.com through …": the team domain, or Cloudflare Access. */
 function SignedIn({ settings }: { settings: Settings }) {
-  const identity = settings.identity;
-  if (identity === null) return null;
-  if (identity.mode === "dev") {
-    return <p className="check-text">Development mode — signed in through the local bypass, not Cloudflare Access.</p>;
-  }
+  const parts = signedInLine(settings.identity);
+  if (parts.length === 0) return null;
   return (
     <p className="check-text">
-      Signed in as <span className="check-strong">{identity.email}</span> through <code>{identity.teamDomain}</code>
+      {parts.map((part, i) =>
+        part.as === "strong" ? (
+          <span key={i} className="check-strong">
+            {part.text}
+          </span>
+        ) : part.as === "code" ? (
+          <code key={i}>{part.text}</code>
+        ) : (
+          part.text
+        ),
+      )}
     </p>
   );
 }
@@ -109,12 +116,9 @@ export function Setup() {
   const { refreshJobs } = useAppState();
 
   const list = remotes.state === "ok" ? remotes.value : [];
-  const accessStatus: Status =
-    settings.state === "loading"
-      ? "pending"
-      : settings.state === "ok" && settings.value.accessConfigured && settings.value.allowedEmailSet
-        ? "done"
-        : "warn";
+  const identity = settings.state === "ok" ? settings.value.identity : null;
+  const bypassLine = devBypassLine(identity);
+  const access = accessStep(settings.state === "ok" ? settings.value : settings.state);
   const keyStatus: Status = settings.state === "loading" ? "pending" : settings.state === "ok" ? "done" : "warn";
   const jobCount = countOf(jobs);
   const hasJobs = jobsExist(jobCount);
@@ -143,32 +147,18 @@ export function Setup() {
       <ol className="checklist" aria-label="Setup steps">
         <Step
           n={1}
-          status={accessStatus}
+          status={access.status}
           current={false}
-          title={
-            settings.state !== "ok"
-              ? "Cloudflare Access"
-              : settings.value.accessConfigured
-                ? "Protected by Cloudflare Access"
-                : "Cloudflare Access is not configured"
-          }
+          title={accessStepTitle(identity)}
         >
           {settings.state === "ok" && <SignedIn settings={settings.value} />}
-          {settings.state === "ok" && settings.value.accessConfigured && (
-            <>
-              <p className="check-text">Every request is checked by your Cloudflare Access application before it reaches the app.</p>
-              <p className="check-text">
-                {oneUserLine(settings.value.allowedEmailSet, settings.value.identity?.mode === "access")}
-              </p>
-            </>
+          {access.throughAccess && (
+            <p className="check-text">Every request is checked by your Cloudflare Access application before it reaches the app.</p>
           )}
-          {settings.state === "ok" && !settings.value.accessConfigured && (
-            <p className="check-text">
-              You are in through the local development bypass. Set <code>ACCESS_TEAM_DOMAIN</code>,{" "}
-              <code>ACCESS_AUD</code> and <code>ALLOWED_EMAILS</code> before deploying, or the deployed app refuses every
-              request.
-            </p>
+          {settings.state === "ok" && access.showOneUser && (
+            <p className="check-text">{oneUserLine(settings.value.allowedEmailSet, access.throughAccess)}</p>
           )}
+          {bypassLine !== null && <p className="check-text">{bypassLine}</p>}
           {settings.state === "loading" && <p className="check-text">Checking…</p>}
           {settings.state === "error" && <p className="check-text">Access could not be checked.</p>}
         </Step>

@@ -29,7 +29,7 @@ The four checks every pull request must pass (CI runs them too):
 | `npm run typecheck` | TypeScript, no emit: the crypto and CLI packages, the Worker, the web UI and the test code (`tsconfig.test.json` covers the package tests and the smoke test). |
 | `npm test` | Every test project: crypto, CLI, the Worker (inside the workerd runtime), the web UI's modules, and in Node the test SFTP server and the checks that read the repository's files. |
 | `npm run lint` | Biome's lint rules (`biome.jsonc`; lint only: the formatter and import sorting are off). |
-| `npm run build` | The crypto and CLI packages, then the web UI into `dist/client`. |
+| `npm run build` | The crypto and CLI packages, then the web UI into `dist/client` and into the Worker's bundle (`src/ui/embedded.gen.ts`, generated, not in git). |
 
 `npm test` starts a workerd runtime for every Worker test file, so the whole suite takes several
 minutes and keeps the CPU busy. While you work, run one file:

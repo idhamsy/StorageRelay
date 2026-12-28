@@ -28,8 +28,9 @@ const controlServer = createServer(async (req, res) => {
     res.writeHead(response.status, { "content-type": response.headers.get("content-type") ?? "application/json" });
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (err) {
+    console.error(err);
     res.writeHead(500, { "content-type": "text/plain" });
-    res.end(err instanceof Error ? err.message : String(err));
+    res.end("internal error (see this server's log)");
   }
 });
 await new Promise((resolve, reject) => {

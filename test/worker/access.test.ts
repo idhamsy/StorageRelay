@@ -9,7 +9,9 @@ import { auditRefusedAccess } from "../../src/db/audit.js";
 import type { AppEnv, Env } from "../../src/env.js";
 import { ApiError, jsonError } from "../../src/http/errors.js";
 import { app as workerApp } from "../../src/index.js";
+import { uiSeam } from "../../src/ui/serve.js";
 import wranglerSource from "../../wrangler.jsonc?raw";
+import { UI_FIXTURE, UI_FIXTURE_TEXT } from "../fakes/ui-fixture.js";
 import { accessToken, authedRequest } from "./access-token.js";
 
 const CSP =
@@ -307,6 +309,8 @@ describe("accessMiddleware", () => {
     expect(page).toMatch(/Cloudflare Access/);
     expect(page).toMatch(/AUD/);
     expect(page).toMatch(/team domain/i);
+    expect(page).toContain("<h2>Turn on Cloudflare Access</h2>");
+    expect(page).toContain("<strong>Enable access</strong>");
     // ✓ for what is set, ✗ for what is missing.
     expect(page).toMatch(/✗[^\n]*ACCESS_AUD|ACCESS_AUD[^\n]*✗/);
     expect(page).toMatch(/✓[^\n]*MASTER_KEY|MASTER_KEY[^\n]*✓/);
@@ -536,7 +540,9 @@ describe("accessMiddleware", () => {
       for (const name of ["ACCESS_TEAM_DOMAIN", "ACCESS_AUD", "MASTER_KEY", "APP_SECRET"]) {
         expect(page).toMatch(new RegExp(`✓[^\\n]*${name}`));
       }
-      expect(page).toContain("three variables");
+      // The rows stay token mode's: the two variables are set, so they are what counts.
+      expect(page).not.toContain("for this address");
+      expect(page).toContain("add a secret named <code>ALLOWED_EMAILS</code>");
       expect(page).toContain("the one email address");
       expect(page).not.toContain("separated by commas");
       expect(page).not.toContain("address(es)");
@@ -722,7 +728,7 @@ describe("accessMiddleware", () => {
       const config = parseJsonc(wranglerSource) as unknown;
       expect(keysDeep(config)).not.toContain("DEV_BYPASS_ACCESS");
       // Guard the parser itself: it really read the config.
-      expect(keysDeep(config)).toEqual(expect.arrayContaining(["compatibility_date", "assets"]));
+      expect(keysDeep(config)).toEqual(expect.arrayContaining(["compatibility_date", "d1_databases"]));
     });
   });
 });
@@ -1131,62 +1137,103 @@ describe("Worker wiring (the real app with a different env)", () => {
   let warn: MockInstance<typeof console.warn>;
   beforeEach(() => {
     warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    uiSeam.table = { files: UI_FIXTURE, built: true };
   });
-  afterEach(() => warn.mockRestore());
-  const assetsStub = {
-    fetch: async (input: Request | string) => {
-      const path = new URL(typeof input === "string" ? input : input.url).pathname;
-      return new Response(`asset ${path}`, { headers: { "content-type": "text/javascript" } });
-    },
-  } as unknown as Fetcher;
+  afterEach(() => {
+    warn.mockRestore();
+    uiSeam.reset();
+  });
 
   async function real(req: Request, overrides: Partial<Record<keyof Env, string | undefined>> = {}) {
-    const res = await workerApp.fetch(req, { ...envWith(overrides), ASSETS: assetsStub });
+    const res = await workerApp.fetch(req, envWith(overrides));
     expectSecurityHeaders(res);
     return res;
   }
 
-  it("an ASSETS response with immutable headers (as the real binding answers) gets every security header through a copy, without no-store; an API response gets them in place, with no-store", async () => {
-    const CERTS_COUNT = "https://access.fake.test/__test/certs-requests";
-    // A fetch() result and a Response.redirect: both have immutable headers in workerd.
-    const probes = [await fetch(CERTS_COUNT), Response.redirect("https://app.example.com/index.html", 302)];
-    for (const probe of probes) {
-      expect(() => probe.headers.set("x-probe", "1")).toThrow();
-      await probe.body?.cancel();
-    }
-    const immutableAssets = (make: () => Promise<Response> | Response) => ({ fetch: async () => make() }) as unknown as Fetcher;
-    const viaAssets = async (assets: Fetcher, path: string) => {
-      const res = await workerApp.fetch(await authedRequest(`https://app.example.com${path}`), { ...envWith({}), ASSETS: assets });
-      expectSecurityHeaders(res);
-      return res;
-    };
+  it("a UI file gets every security header, without no-store; an API response gets them with no-store", async () => {
+    // expectSecurityHeaders (inside real()) checks each of these, the 304, the 404 and the 405 included.
+    const js = "https://app.example.com/assets/app-abc123.js";
+    const file = await real(await authedRequest(js));
+    expect(file.status).toBe(200);
+    expect(file.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    const etag = file.headers.get("etag") ?? "";
+    expect(etag).not.toBe("");
 
-    const fetched = await viaAssets(immutableAssets(() => fetch(CERTS_COUNT)), "/assets/x.js");
-    expect(fetched.status).toBe(200);
-    expect(fetched.headers.get("cache-control")).not.toBe("no-store");
-    expect(await fetched.json()).toEqual({ count: expect.any(Number) });
+    const unchanged = await real(await authedRequest(js, { headers: { "if-none-match": etag } }));
+    expect(unchanged.status).toBe(304);
+    const page = await real(await authedRequest("https://app.example.com/"));
+    expect(page.status).toBe(200);
+    expect(page.headers.get("cache-control")).toBe("private, no-cache");
+    expect((await real(await authedRequest("https://app.example.com/assets/missing.js"))).status).toBe(404);
+    const posted = await real(await authedRequest("https://app.example.com/", { method: "POST" }));
+    expect(posted.status).toBe(405);
+    expect(posted.headers.get("allow")).toBe("GET, HEAD");
 
-    const redirected = await viaAssets(immutableAssets(() => Response.redirect("https://app.example.com/index.html", 302)), "/");
-    expect(redirected.status).toBe(302);
-    expect(redirected.headers.get("location")).toBe("https://app.example.com/index.html");
-    expect(redirected.headers.get("cache-control")).not.toBe("no-store");
-
-    // An API answer (a mutable response the app built): the in-place branch, with no-store.
-    const api = await viaAssets(immutableAssets(() => fetch(CERTS_COUNT)), "/api/health");
+    const api = await real(await authedRequest("https://app.example.com/api/health"));
     expect(api.status).toBe(200);
     expect(api.headers.get("cache-control")).toBe("no-store");
     expect(await api.json()).toEqual({ ok: true, version: expect.any(String) });
   });
 
-  it("non-/api paths fall through to ASSETS after Access", async () => {
-    const res = await real(await authedRequest("https://app.example.com/assets/x.js"));
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe("asset /assets/x.js");
+  it("a response with immutable headers gets every security header through a copy, without no-store", async () => {
+    // Nothing the app serves has them today; a fetch() result and a Response.redirect do in workerd.
+    const app = new Hono<AppEnv>();
+    app.use("*", securityHeaders());
+    app.get("/fetched", () => fetch("https://access.fake.test/__test/certs-requests"));
+    app.get("/redirected", () => Response.redirect("https://app.example.com/index.html", 302));
+    const probe = Response.redirect("https://app.example.com/index.html", 302);
+    expect(() => probe.headers.set("x-probe", "1")).toThrow();
+
+    const fetched = await app.fetch(new Request("https://app.example.com/fetched"), envWith({}));
+    expectSecurityHeaders(fetched);
+    expect(fetched.status).toBe(200);
+    expect(fetched.headers.get("cache-control")).not.toBe("no-store");
+    expect(await fetched.json()).toEqual({ count: expect.any(Number) });
+
+    const redirected = await app.fetch(new Request("https://app.example.com/redirected"), envWith({}));
+    expectSecurityHeaders(redirected);
+    expect(redirected.status).toBe(302);
+    expect(redirected.headers.get("location")).toBe("https://app.example.com/index.html");
+    expect(redirected.headers.get("cache-control")).not.toBe("no-store");
   });
 
-  it("ASSETS is never reached without a token", async () => {
-    const body = await expectHtml(await real(new Request("https://app.example.com/assets/x.js")), 401);
-    expect(body).not.toContain("asset /assets");
+  it("non-/api paths are served from the UI table after Access", async () => {
+    const page = await real(await authedRequest("https://app.example.com/jobs"));
+    expect(await expectHtml(page, 200)).toBe(UI_FIXTURE_TEXT.html);
+    const js = await real(await authedRequest("https://app.example.com/assets/app-abc123.js"));
+    expect(js.status).toBe(200);
+    expect(js.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect(await js.text()).toBe(UI_FIXTURE_TEXT.js);
+    const head = await real(await authedRequest("https://app.example.com/assets/app-abc123.js", { method: "HEAD" }));
+    expect(head.status).toBe(200);
+    expect(head.headers.get("content-length")).toBe(String(UI_FIXTURE_TEXT.js.length));
+    expect(await head.text()).toBe("");
+  });
+
+  it("no UI file but /setup.css is served without a token, before setup or after", async () => {
+    const others = UI_FIXTURE.map((file) => file.path).filter((path) => path !== "/setup.css");
+    expect(others).toHaveLength(4);
+    const conditions: Record<string, string>[] = [{}, { "if-none-match": "*" }];
+    for (const [overrides, status] of [
+      [{}, 401],
+      [{ ACCESS_AUD: undefined }, 503],
+    ] as const) {
+      for (const path of ["/", "/jobs", "/assets/missing.js", ...others]) {
+        for (const headers of conditions) {
+          const body = await expectHtml(await real(new Request(`https://app.example.com${path}`, { headers }), overrides), status);
+          for (const text of Object.values(UI_FIXTURE_TEXT)) expect(body, path).not.toContain(text);
+        }
+      }
+    }
+  });
+
+  it("a build without the web UI says so after Access, and the API still answers", async () => {
+    uiSeam.table = { files: [], built: false };
+    const page = await real(await authedRequest("https://app.example.com/"));
+    expect(page.status).toBe(503);
+    expect(await page.text()).toContain("this build has no web UI");
+    expect((await real(new Request("https://app.example.com/"))).status).toBe(401);
+    expect((await real(await authedRequest("https://app.example.com/api/health"))).status).toBe(200);
   });
 
   it("an unknown /api route is a JSON 404, not an asset", async () => {

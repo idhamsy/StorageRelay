@@ -60,14 +60,17 @@ import { publicConfig } from "./remotes.js";
 export interface Settings {
   /** Fingerprint of MASTER_KEY (hex of its 8-byte key id), never the key itself. */
   fingerprint: string;
-  /** False when ACCESS_TEAM_DOMAIN/ACCESS_AUD are missing (only the local dev bypass gets in). */
+  /**
+   * True when ACCESS_TEAM_DOMAIN and ACCESS_AUD are both set (token mode). False says nothing about
+   * whether Access protects the app: `identity.mode` does.
+   */
   accessConfigured: boolean;
   version: string;
   /** The ECS1 file format version this build writes. */
   formatVersion: number;
   chunkSize: number;
   /**
-   * Who is signed in: the verified Access email and team domain, or `{ mode: "dev" }` for the
+   * Who is signed in: the verified Access email and the team domain (null in platform mode), or `{ mode: "dev" }` for the
    * localhost dev bypass (no verified identity, so no email). Never a token.
    */
   identity: Identity | null;

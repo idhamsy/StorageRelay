@@ -628,7 +628,7 @@ describe("fake S3 over outbound fetch (shared Node singleton)", () => {
   it("PUT, GET with Range, HEAD, fault, dump and scoped reset", async () => {
     await call("/__reset", json({ pathPrefix: `${B}/` }));
     const data = pattern(4096);
-    expect((await put(`${B}/x y.bin`.replace(" ", "%20"), data)).status).toBe(200);
+    expect((await put(`${B}/x y.bin`.replaceAll(" ", "%20"), data)).status).toBe(200);
     const r = await req("GET", `${B}/x%20y.bin`, { range: "bytes=5-999" });
     expect(r.status).toBe(206);
     expect(await bodyBytes(r)).toEqual(data.slice(5, 1000));

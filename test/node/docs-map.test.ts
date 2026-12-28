@@ -132,9 +132,9 @@ describe("the moved README sections", () => {
     expect(linksTo("README.md", readmeSection("limits"), "docs/limits.md", null)).toBe(true);
   });
 
-  it.skipIf(!GUIDES_EXIST)("docs/deploy.md keeps the nine signing markers", () => {
+  it.skipIf(!GUIDES_EXIST)("docs/deploy.md keeps the ten signing markers", () => {
     // The release steps update the lines marked <!-- signing: gpg --> when the signing method changes.
-    expect(read("docs/deploy.md").match(/<!-- signing: gpg -->/g)).toHaveLength(9);
+    expect(read("docs/deploy.md").match(/<!-- signing: gpg -->/g)).toHaveLength(10);
   });
 });
 

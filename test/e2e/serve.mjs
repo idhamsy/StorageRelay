@@ -30,7 +30,7 @@
 // Chromium: the config uses process.env.PW_CHROMIUM_PATH as the browser when it is set (for
 // example a Linux distribution's chromium package), Playwright's own download otherwise (CI).
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -79,7 +79,12 @@ const localSettings = readdirSync(ROOT).filter(
 if (localSettings.length > 0) {
   refuse(`${localSettings.join(", ")} in the repository root: wrangler would read it; the smoke test runs without one`);
 }
-if (!existsSync(join(ROOT, "dist/client"))) refuse("dist/client is missing: run npm run build first");
+// The app serves the UI from the Worker's bundle: a stub, or a module older than dist/client, would
+// test something else than what is in the repository.
+const uiEmbedded =
+  existsSync(join(ROOT, "dist/client")) &&
+  spawnSync(process.execPath, [join(ROOT, "scripts/embed-ui.mjs"), "--check"], { stdio: "ignore" }).status === 0;
+if (!uiEmbedded) refuse("the web UI is not built into the Worker: run npm run build first");
 if (!existsSync(WRANGLER)) refuse("wrangler is not installed: run npm ci first");
 
 rmSync(TMP, { recursive: true, force: true });
@@ -232,8 +237,9 @@ const controlServer = createServer(async (req, res) => {
     res.writeHead(response.status, { "content-type": response.headers.get("content-type") ?? "application/json" });
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (err) {
+    console.error(err);
     res.writeHead(500, { "content-type": "text/plain" });
-    res.end(err instanceof Error ? err.message : String(err));
+    res.end("internal error (see this server's log)");
   }
 });
 

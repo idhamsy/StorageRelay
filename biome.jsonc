@@ -16,6 +16,7 @@
       "**",
       "!!**/node_modules",
       "!!**/dist",
+      "!!src/ui/embedded.gen.ts",
       "!!.worktrees",
       "!!.wrangler",
       "!!.superpowers",

@@ -1,6 +1,6 @@
 /**
  * Settings (Settings mockup): the key fingerprint and how to recover without the app, the
- * Cloudflare Access details (team domain, audience set, who is signed in, that the app has one
+ * Cloudflare Access details (the two optional variables, who is signed in, that the app has one
  * user and how to hand it to another address; never the configured address), email notifications
  * (components/NotificationsCard.tsx: the addresses and the test email), the settings file's
  * export and import (Plan 3D decision 16), and the version with the file format and chunk size.
@@ -46,7 +46,7 @@ import {
   remoteTypeLabel,
   resultSummary,
 } from "../settings-file.js";
-import { accessCardUserLine, EXPORT_NOTES_HEADING, sentence } from "../text.js";
+import { accessCardUserLine, accessRow, EXPORT_NOTES_HEADING, sentence } from "../text.js";
 
 /**
  * The project's documentation (the app itself serves no docs). Plain links: the CSP limits fetches,
@@ -91,6 +91,8 @@ export function Settings() {
   // Never the "not set or not valid" text here: in the dev bypass it would describe the local preview.
   const oneUser = settings === null ? null : accessCardUserLine(identity?.mode ?? null, settings.allowedEmailSet);
 
+  const access = accessRow(identity, settings?.accessConfigured ?? false);
+
   return (
     <section className="page">
       <h1 tabIndex={-1}>Settings</h1>
@@ -129,9 +131,9 @@ export function Settings() {
             </h2>
             <dl className="settings-dl">
               <dt>Team domain</dt>
-              <dd>{identity?.mode === "access" ? <code>{identity.teamDomain}</code> : settings.accessConfigured ? "Set" : "Not set"}</dd>
+              <dd>{access.teamDomain.as === "code" ? <code>{access.teamDomain.text}</code> : access.teamDomain.text}</dd>
               <dt>Application audience</dt>
-              <dd>{settings.accessConfigured ? "Set ✓" : "Not set"}</dd>
+              <dd>{access.audience}</dd>
               <dt>Signed in as</dt>
               <dd>
                 {identity?.mode === "access"
@@ -143,8 +145,8 @@ export function Settings() {
             </dl>
             {oneUser !== null && (
               <p className="muted small">
-                {oneUser} To hand the app to another address, change <code>ALLOWED_EMAILS</code> in the Worker's Variables and Secrets and the Access
-                policy in Zero Trust; the new address gets everything that is here.
+                {oneUser} To hand the app to another address, change <code>ALLOWED_EMAILS</code> in the Worker's Variables and Secrets, and make
+                sure the Access policy lets the new address sign in; the new address gets everything that is here.
               </p>
             )}
           </section>

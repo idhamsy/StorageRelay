@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../../src/env.js";
 import { app } from "../../src/index.js";
 import { VERSION } from "../../src/version.js";
+import { IDENTITY_AUD, IDENTITY_FIELDS, signedInContext } from "./access-context.js";
 import { accessToken, authedRequest } from "./access-token.js";
 
 function envWith(overrides: Partial<Record<keyof Env, string | undefined>>): Env {
@@ -111,6 +112,25 @@ describe("GET /api/settings", () => {
       email: "alice@example.com",
       teamDomain: "access.fake.test",
     });
+  });
+
+  it("in platform mode the identity has no team domain, accessConfigured is false, and no other identity field shows", async () => {
+    const res = await app.fetch(
+      new Request("https://app.example.com/api/settings"),
+      envWith({ ACCESS_TEAM_DOMAIN: undefined, ACCESS_AUD: undefined }),
+      signedInContext("Alice@Example.COM").ctx,
+    );
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(JSON.parse(text)).toMatchObject({
+      accessConfigured: false,
+      identity: { mode: "access", email: "Alice@Example.COM", teamDomain: null },
+      allowedEmailSet: true,
+    });
+    expect(Object.keys((JSON.parse(text) as { identity: object }).identity).sort()).toEqual(["email", "mode", "teamDomain"]);
+    for (const value of [IDENTITY_AUD, IDENTITY_FIELDS.account_id, IDENTITY_FIELDS.user_uuid, IDENTITY_FIELDS.idp.id, IDENTITY_FIELDS.ip]) {
+      expect(text).not.toContain(value);
+    }
   });
 
   it("never contains MASTER_KEY or APP_SECRET", async () => {

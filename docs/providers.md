@@ -659,9 +659,10 @@ secret to paste
 
 ## OneDrive
 
-**Status: beta.** Run on a real Microsoft account only as a source: backups to Koofr (the
+**Status: beta.** Run on a real Microsoft account as a source: backups to Koofr (the
 first cancelled early, later ones timed for speed) and one complete backup of a folder of 135
-files to Dropbox ([what has been tested](tested.md)). Full guide, limits
+files to Dropbox. As a destination, run with files up to 12 MiB ([what has been
+tested](tested.md)). Full guide, limits
 and error messages: [OneDrive storage](providers/onedrive.md).
 
 **Credential.** An app registration in a Microsoft Entra tenant of your own (a tenant is needed

@@ -1,15 +1,32 @@
 /**
- * The Setup checklist's steps 3 and 4 (pages/Setup.tsx), from what the page loaded itself: the
- * remotes and the jobs, each a count, "loading" or "error". Pure; tested in
- * test/web/setup-steps.test.ts.
+ * The Setup checklist's step 1 (Cloudflare Access) and steps 3 and 4 (pages/Setup.tsx), from what
+ * the page loaded itself: the settings, the remotes and the jobs, the last two each a count,
+ * "loading" or "error". Pure; tested in test/web/setup-steps.test.ts.
  *
  * The page reads the job list itself (Gate B of the Dropbox plan, FINDING 8): the shell shows it
  * at "/" until its own job check says a job exists, so it also shows while that check is loading
  * or after it failed, on an instance that may have many jobs. Step 4 is then never "to do"
  * before the jobs have answered, and a failed check is "needs attention", never a call to action.
  */
+import type { Settings } from "./api.js";
 
 export type StepStatus = "done" | "warn" | "todo" | "pending";
+
+/**
+ * Step 1. A visitor who came through Access proves it is on, whatever the two optional variables
+ * say (`accessConfigured`); in the dev bypass those are all there is to go by. An unknown visitor
+ * proves nothing. `showOneUser`: whether the line about the one allowed address is shown.
+ */
+export function accessStep(
+  settings: Pick<Settings, "identity" | "accessConfigured" | "allowedEmailSet"> | "loading" | "error",
+): { status: StepStatus; throughAccess: boolean; showOneUser: boolean } {
+  if (settings === "loading") return { status: "pending", throughAccess: false, showOneUser: false };
+  if (settings === "error") return { status: "warn", throughAccess: false, showOneUser: false };
+  const mode = settings.identity?.mode;
+  const throughAccess = mode === "access";
+  const accessKnown = throughAccess || (mode === "dev" && settings.accessConfigured);
+  return { status: accessKnown && settings.allowedEmailSet ? "done" : "warn", throughAccess, showOneUser: accessKnown };
+}
 
 /** A count the page loaded, or where its request stands. */
 export type Loaded = number | "loading" | "error";

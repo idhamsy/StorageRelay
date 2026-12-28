@@ -3,6 +3,7 @@ import { type AddressInfo, createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
+import { ensure as ensureEmbeddedUi } from "./scripts/embed-ui.mjs";
 import { callable } from "./test/fakes/common.js";
 import { createRoutedFakeDropbox } from "./test/fakes/fake-dropbox.js";
 import { createFakeGdrive } from "./test/fakes/fake-gdrive.js";
@@ -12,6 +13,9 @@ import { createRoutedFakePcloud } from "./test/fakes/fake-pcloud.js";
 import { fakeS3 } from "./test/fakes/fake-s3.js";
 import { startFakeSftp } from "./test/fakes/fake-sftp.js";
 import { fakeWebdav } from "./test/fakes/fake-webdav.js";
+
+// The Worker imports the generated web UI module: where no build has made it, a stub stands in.
+ensureEmbeddedUi();
 
 /**
  * Fake Cloudflare Access team for the workerd tests. Test bindings set ACCESS_TEAM_DOMAIN to

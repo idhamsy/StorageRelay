@@ -20,8 +20,8 @@ cp .dev.vars.example .dev.vars
 
 Edit `.dev.vars` (git ignores it): set `MASTER_KEY` and `APP_SECRET` to the
 output of `openssl rand -base64 32` (use throwaway keys, not your real ones),
-and uncomment `DEV_BYPASS_ACCESS=true`. The preview needs neither the Access
-variables nor `ALLOWED_EMAILS`. Then start the app:
+and uncomment `DEV_BYPASS_ACCESS=true`. The preview needs no Access set-up and
+no `ALLOWED_EMAILS`: leave it empty in `.dev.vars`. Then start the app:
 
 ```sh
 npm run preview
@@ -60,10 +60,14 @@ npm ci
 npm run typecheck    # crypto, CLI, Worker, web UI and the test code
 npm run lint         # Biome, lint rules only (the formatter is off)
 npm test             # all test projects (crypto, CLI, Worker in workerd, web, Node)
-npm run build        # crypto and CLI packages, then the web UI into dist/client
+npm run build        # crypto and CLI packages, then the web UI into dist/client and into the Worker's bundle
+                     # (src/ui/embedded.gen.ts, generated, not in git)
 npm run check:deps   # every locked dependency must be more than 14 days old
 npm run gen-vectors  # builds the crypto package, checks the committed test vectors
 ```
+
+`npm run dev` without a build serves no web UI and says so. After a change to
+the UI, run `npm run build:web`.
 
 `npm run typecheck` also covers the tests of the crypto and CLI packages and
 the browser smoke test (`tsconfig.test.json`). `npm run gen-vectors` only

@@ -109,12 +109,15 @@ about 75 a minute. From Cloudflare R2 to pCloud (2026-12-18), 2,000 small files 
 about 150 a minute, and from SFTP to Cloudflare R2 at about 91 (6 at once).
 
 **After retries, a run slows down for a while.** A batch that has to be tried
-again copies its files the cautious way: **Parallel transfers** at a time, streamed.
+again copies the files it has left one at a time, streamed.
+
 When 2 of a run's last 10 batches needed such a retry (a busy server, a
-timeout, or a hiccup of Cloudflare's own), the next batches copy that way
-too, until 10 batches in a row went through without one; then small files go
-several at once again. A server that cannot cope with several files at once is
-therefore never much slower than with one at a time.
+timeout, or a hiccup of Cloudflare's own), the next batches copy small files
+**Parallel transfers** at a time.
+
+After 10 batches in a row without a retry, small files go up to 6 at once
+again, as the table above allows. A server that cannot cope with several files
+at once is never much slower than with one at a time.
 
 **Fewer requests per file.** From S3-compatible storage and WebDAV, a file's
 size and time come with its download, one request instead of two. From

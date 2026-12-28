@@ -96,6 +96,7 @@ import {
   pathHash,
   restartCap,
   scanConcurrencyFor,
+  fileWidthFor,
   smallWidthFor,
 } from "../../../src/workflows/transfer-run.js";
 import { ACTOR, api } from "../api/jobs-helpers.js";
@@ -4760,7 +4761,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
   const statusCount = async (runId: string, status: string) =>
     (await env.DB.prepare("SELECT COUNT(*) AS n FROM run_items WHERE run_id = ? AND status = ?").bind(runId, status).first<{ n: number }>())!.n;
 
-  it("1. smallWidthFor: on a first try of both kinds that took nothing over, in an instance not turned narrow, the smaller of the source's smallReads and the destination's smallWrites (1..6), never below job.concurrency; else job.concurrency", async () => {
+  it("1. smallWidthFor: on a first try of both kinds that took nothing over, in an instance not turned narrow, the smaller of the source's smallReads and the destination's smallWrites (1..6), never below job.concurrency; job.concurrency in a narrow instance; 1 on a retry", async () => {
     const all = await adapterCapabilities();
     const caps = (reads: number, writes = reads): Capabilities => ({ ...all.s3, smallReads: reads, smallWrites: writes });
     const first = (conc: 1 | 2 | 3, src: Capabilities | undefined, dst: Capabilities | undefined) =>
@@ -4774,13 +4775,15 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     // Never below job.concurrency; job.concurrency 1 keeps everything one at a time (R3).
     expect(first(3, caps(2), caps(6))).toBe(3);
     expect(first(1, caps(6), caps(6))).toBe(1);
-    // A later try of either kind (absent or unusable counts as one), a takeover, an instance turned narrow (R4, R21).
-    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 2, 1, false, false)).toBe(2);
-    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, 2, false, false)).toBe(2);
+    // A later try of either kind, or a takeover: one file at a time (v0.1.1), as `fileWidthFor`.
+    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 2, 1, false, false)).toBe(1);
+    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, 2, false, false)).toBe(1);
+    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, 0, false, false)).toBe(1);
+    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, Number.NaN, false, false)).toBe(1);
+    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, 1, true, false)).toBe(1);
+    // Not known to be a retry (no platform attempt number), or a first try in an instance turned
+    // narrow (R4, R21): the job's own width.
     expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, undefined, false, false)).toBe(2);
-    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, 0, false, false)).toBe(2);
-    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, Number.NaN, false, false)).toBe(2);
-    expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, 1, true, false)).toBe(2);
     expect(smallWidthFor({ concurrency: 2 }, caps(6), caps(6), 1, 1, false, true)).toBe(2);
     // A capability missing or not a positive integer: today's width; more than 6 is 6.
     expect(first(2, undefined, caps(6))).toBe(2);
@@ -4822,6 +4825,19 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(first(2, all.sftp, all.dropbox)).toBe(2);
   });
 
+  it("fileWidthFor (v0.1.1): job.concurrency on a first try, 1 on a later try of either kind and on a takeover", () => {
+    for (const concurrency of [1, 2, 3] as const) {
+      expect(fileWidthFor({ concurrency }, 1, 1, false)).toBe(concurrency);
+      // No platform attempt number: not known to be a retry (a retry that finds items is a takeover).
+      expect(fileWidthFor({ concurrency }, 1, undefined, false)).toBe(concurrency);
+      expect(fileWidthFor({ concurrency }, 1, undefined, true)).toBe(1);
+      expect(fileWidthFor({ concurrency }, 2, 1, false)).toBe(1);
+      expect(fileWidthFor({ concurrency }, 6, 1, true)).toBe(1);
+      expect(fileWidthFor({ concurrency }, 1, 2, false)).toBe(1);
+      expect(fileWidthFor({ concurrency }, 1, 1, true)).toBe(1);
+    }
+  });
+
   it("2, 7. S3 → WebDAV, 30 small files in 6 folders, concurrency 2: batch:0 writes more than 2 and at most 6 at once, each after its source read ended; the files, counters and index equal a run with smallWrites forced to 1; the timing line says small 30, wide 6", async () => {
     const src = await s3Side("lane2-src");
     const { sizes, bytes, rels } = await seedFiles(src, 30, smallSize);
@@ -4859,7 +4875,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(await entriesOf(wideJob, rels)).toEqual(await entriesOf(narrowJob, rels));
   });
 
-  it("3. one dst.write throwing Transient once in batch:0: batch:0~2 writes at most 2 at once, streamed (no source ended before its write began); every file copied and counted once", async () => {
+  it("3. one dst.write throwing Transient once in batch:0: batch:0~2 writes one at a time, streamed (no source ended before its write began); every file copied and counted once", async () => {
     const src = await s3Side("lane3-src");
     const { sizes, bytes } = await seedFiles(src, 30, smallSize);
     const dst = await davSide("lane3-dst");
@@ -4868,7 +4884,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     const { value: done, lines } = await linesOf(() => runJob(job));
     expect(seen.steps.filter((s) => s.startsWith("batch:"))).toEqual(["batch:0", "batch:0~2", "batch:1"]);
     expect(seen.max.get("batch:0")).toBeGreaterThan(2);
-    expect(seen.max.get("batch:0~2") ?? 0).toBeLessThanOrEqual(2);
+    expect(seen.max.get("batch:0~2") ?? 0).toBeLessThanOrEqual(1);
     // The retry takes over the one item left active (its first write threw) and copies nothing the
     // wide attempt finished: one write, of that file, streamed.
     const retried = seen.writes.filter((w) => w.step === "batch:0~2");
@@ -4878,13 +4894,230 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(seen.writes.filter((w) => w.step === "batch:0")).toHaveLength(30);
     expect(widths(lines)).toEqual([
       ["batch:0", 6],
-      ["batch:0~2", 2],
+      ["batch:0~2", 1],
     ]);
     expectSucceeded(done, 30, bytes);
     expect(await statusCount(done.runId, "done")).toBe(30);
     expect(await countEntries(env.DB, job)).toBe(30);
     expect(await held(dst)).toHaveLength(30);
     expect(temps(await davDump(dst))).toEqual([]);
+  });
+
+  it("(v0.1.1) a retry copies one file at a time in both lanes: six small and four large files at concurrency 3, all failing once in batch:0; a first try keeps its widths; every file copied and counted once", LONGER, async () => {
+    const src = await s3Side("one-src");
+    const large = await seedFiles(src, 4, (i) => 5 * MiB + i, 1, "a");
+    const small = await seedFiles(src, 6, smallSize, 2, "s");
+    const sizes = new Map([...large.sizes, ...small.sizes]);
+    const dst = await davSide("one-dst");
+    const job = await jobOf(src, dst, { concurrency: 3 });
+    // Every small write of batch:0 throws, so its large lane never starts: the retry takes over all ten.
+    const seen = watch(sizes, { fail: (step) => step === "batch:0" });
+    const { value: done, lines } = await linesOf(() => runJob(job));
+    expect(widths(lines)).toEqual([
+      ["batch:0", 6],
+      ["batch:0~2", 1],
+    ]);
+    expect(seen.writes.filter((w) => w.step === "batch:0~2")).toHaveLength(10);
+    expect(seen.max.get("batch:0~2")).toBe(1);
+    expect(lines.find((l) => l.step === "batch:0~2")?.s).toMatchObject({ files: 10, small: 0, wide: 1 });
+    expectSucceeded(done, 10, large.bytes + small.bytes);
+    expect(await countEntries(env.DB, job)).toBe(10);
+    expect(temps(await davDump(dst))).toEqual([]);
+
+    // The same large files on a clean first try: job.concurrency at a time, as before.
+    __testing.reset();
+    const firstSrc = await s3Side("one-first-src");
+    const only = await seedFiles(firstSrc, 4, (i) => 5 * MiB + i, 1, "a");
+    const first = watch(only.sizes);
+    const clean = await runJob(await jobOf(firstSrc, await davSide("one-first-dst"), { concurrency: 3 }));
+    expectSucceeded(clean, 4, only.bytes);
+    expect(first.max.get("batch:0")).toBeGreaterThan(1);
+    expect(first.max.get("batch:0")).toBeLessThanOrEqual(3);
+  });
+
+  it("(v0.1.1) the platform's retry of a first try that died, and a first try that takes items over, copy one file at a time", LONGER, async () => {
+    const src = await s3Side("onep-src");
+    const tree = await seedFiles(src, 8, smallSize, 2);
+    const died = watch(tree.sizes);
+    const crashed = await runJob(await jobOf(src, await davSide("onep-dst"), { concurrency: 3 }), undefined, undefined, async (m) => {
+      await m.mockStepError({ name: "batch:0" }, new Error("injected crash"), 1);
+    });
+    expectSucceeded(crashed, 8, tree.bytes);
+    expect(died.max.get("batch:0")).toBe(1);
+
+    // Items an attempt of an earlier step left active, found by batch:0's first try.
+    __testing.reset();
+    const taken = watch(tree.sizes);
+    const watched = __testing.wrapProviders!;
+    let planted = false;
+    let step = "";
+    const named = __testing.stepBody!;
+    __testing.stepBody = (name, body) => {
+      step = name;
+      return named(name, body);
+    };
+    __testing.wrapProviders = async (p, runId) => {
+      if (step === "transfer-start" && !planted) {
+        planted = true;
+        await env.DB.prepare("UPDATE run_items SET status = 'active', claim = 'd4d4d4d4' WHERE run_id = ?").bind(runId).run();
+      }
+      return watched(p, runId);
+    };
+    const over = await runJob(await jobOf(src, await davSide("onep-over-dst"), { concurrency: 3 }));
+    expect(planted).toBe(true);
+    expectSucceeded(over, 8, tree.bytes);
+    expect(taken.writes.filter((w) => w.step === "batch:0")).toHaveLength(8);
+    expect(taken.max.get("batch:0")).toBe(1);
+  });
+
+  it("(v0.1.1) a retry starts no file once 30 minutes of its step are gone: it ends clean, and the next step takes the rest over, one at a time; every file copied and counted once; a first try has no such limit", LONGER, async () => {
+    const MINUTE = 60_000;
+    let now = 1_000_000;
+    const src = await s3Side("pace-src");
+    const tree = await seedFiles(src, 5, smallSize, 1);
+    const dst = await davSide("pace-dst");
+    const job = await jobOf(src, dst, { concurrency: 3 });
+    // Every write of batch:0 throws; every later one takes 16 minutes of the step's clock.
+    const seen = watch(tree.sizes, {
+      fail: (step) => step === "batch:0",
+      beforeWrite: async () => {
+        now += 16 * MINUTE;
+      },
+    });
+    __testing.wholeStepClock = () => now;
+    const events = recordSteps();
+    const { value: done, lines } = await linesOf(() => runJob(job));
+    // Files start at 0 and 16 minutes, none at 32: two a step. No attempt failed after batch:0.
+    expect(seen.steps.filter((s) => s.startsWith("batch"))).toEqual(["batch:0", "batch:0~2", "batch:1", "batch:2", "batch:3"]);
+    expect(widths(lines)).toEqual([
+      ["batch:0", 6],
+      ["batch:0~2", 1],
+      ["batch:1", 1],
+      ["batch:2", 1],
+    ]);
+    // The lines count the files each attempt started.
+    expect(lines.filter((l) => l.s.files !== undefined).map((l) => l.s.files)).toEqual([5, 2, 2, 1]);
+    const results = firstInstance(events).filter((e): e is Extract<Asked, { kind: "do" }> => e.kind === "do");
+    expect(results.find((e) => e.name === "batch:0~2")?.result).toMatchObject({ done: false });
+    expectSucceeded(done, 5, tree.bytes);
+    expect(seen.writes.filter((w) => w.step !== "batch:0")).toHaveLength(5);
+    expect(await statusCount(done.runId, "done")).toBe(5);
+    expect(await countEntries(env.DB, job)).toBe(5);
+    expect(temps(await davDump(dst))).toEqual([]);
+
+    // A clean first try on the same clock copies all of its files, however late.
+    __testing.reset();
+    const clean = watch(tree.sizes, {
+      beforeWrite: async () => {
+        now += 16 * MINUTE;
+      },
+    });
+    __testing.wholeStepClock = () => now;
+    const first = await runJob(await jobOf(src, await davSide("pace-first-dst"), { concurrency: 1 }));
+    expectSucceeded(first, 5, tree.bytes);
+    expect(clean.writes.map((w) => w.step)).toEqual(Array.from({ length: 5 }, () => "batch:0"));
+  });
+
+  it("(v0.1.1) the 30 minutes exactly: a file due at 30:00 is not started, one due a millisecond earlier is", LONGER, async () => {
+    const QUARTER = 15 * 60_000;
+    for (const { second, started } of [
+      { second: QUARTER, started: [2, 2] },
+      { second: QUARTER - 1, started: [3, 1] },
+    ]) {
+      __testing.reset();
+      let now = 1_000_000;
+      let copies = 0;
+      const src = await s3Side(`edge${started[0]}-src`);
+      const tree = await seedFiles(src, 4, smallSize, 1);
+      const job = await jobOf(src, await davSide(`edge${started[0]}-dst`), { concurrency: 3 });
+      watch(tree.sizes, {
+        fail: (step) => step === "batch:0",
+        beforeWrite: async () => {
+          now += ++copies === 2 ? second : QUARTER;
+        },
+      });
+      __testing.wholeStepClock = () => now;
+      const { value: done, lines } = await linesOf(() => runJob(job));
+      expectSucceeded(done, 4, tree.bytes);
+      const counted = lines.filter((l) => l.step.startsWith("batch:") && l.s.files !== undefined);
+      expect(counted.map((l) => [l.step, l.s.files])).toEqual([
+        ["batch:0", 4],
+        ["batch:0~2", started[0]],
+        ["batch:1", started[1]],
+      ]);
+    }
+  });
+
+  it("(v0.1.1) one attempt with a write that throws and the 30-minute stop: it answers a retry, the next try takes over the failed file and the ones not started; every file copied and counted once", LONGER, async () => {
+    let now = 1_000_000;
+    const src = await s3Side("both-src");
+    const tree = await seedFiles(src, 5, smallSize, 1);
+    const dst = await davSide("both-dst");
+    const job = await jobOf(src, dst, { concurrency: 3 });
+    const firstOfRetry = once(["batch:0~2"]);
+    const seen = watch(tree.sizes, {
+      fail: (step) => step === "batch:0" || firstOfRetry(step),
+      beforeWrite: async () => {
+        now += 16 * 60_000;
+      },
+    });
+    __testing.wholeStepClock = () => now;
+    const events = recordSteps();
+    const { value: done, lines } = await linesOf(() => runJob(job));
+    // batch:0~2: one throws at 0, two are copied (0 and 16 minutes), two are never started.
+    expect(seen.steps.filter((s) => s.startsWith("batch"))).toEqual(["batch:0", "batch:0~2", "batch:0~3", "batch:1", "batch:2"]);
+    const counted = lines.filter((l) => l.step.startsWith("batch:") && l.s.files !== undefined);
+    expect(counted.map((l) => [l.step, l.s.files])).toEqual([
+      ["batch:0", 5],
+      ["batch:0~2", 3],
+      ["batch:0~3", 2],
+      ["batch:1", 1],
+    ]);
+    const results = firstInstance(events).filter((e): e is Extract<Asked, { kind: "do" }> => e.kind === "do");
+    expect(results.find((e) => e.name === "batch:0~2")?.result).toMatchObject({ retry: expect.any(String) });
+    expect(results.find((e) => e.name === "batch:0~3")?.result).toMatchObject({ done: false });
+    expectSucceeded(done, 5, tree.bytes);
+    expect(await statusCount(done.runId, "done")).toBe(5);
+    expect(await countEntries(env.DB, job)).toBe(5);
+    expect(temps(await davDump(dst))).toEqual([]);
+  });
+
+  it("(v0.1.1) a cancel while a stopped retry has files left: they go back to pending with no claim, nothing stays active, and the counters equal the items", LONGER, async () => {
+    let now = 1_000_000;
+    let copies = 0;
+    let activeThen = 0;
+    const src = await s3Side("left-src");
+    const tree = await seedFiles(src, 5, smallSize, 1);
+    const dst = await davSide("left-dst");
+    const job = await jobOf(src, dst, { concurrency: 3 });
+    const seen = watch(tree.sizes, {
+      fail: (step) => step === "batch:0",
+      beforeWrite: async (runId) => {
+        now += 16 * 60_000;
+        // During the retry's second and last file: three are left, claimed by the retry.
+        if (++copies === 2) {
+          await cancelRun(env.DB, runId, ACTOR);
+          activeThen = await statusCount(runId, "active");
+        }
+      },
+    });
+    __testing.wholeStepClock = () => now;
+    const done = await runJob(job);
+    expect(activeThen).toBe(4); // the file being written and the three left
+    // The next batch step finds the cancel before it takes anything over.
+    expect(seen.steps.filter((s) => s.startsWith("batch"))).toEqual(["batch:0", "batch:0~2", "batch:1"]);
+    expect(done.outputs).toEqual([{ status: "cancelled" }]);
+    expect(done.run.status).toBe("cancelled");
+    const { results: rows } = await env.DB.prepare("SELECT path, status, claim, size FROM run_items WHERE run_id = ?")
+      .bind(done.runId)
+      .all<{ path: string; status: string; claim: string | null; size: number }>();
+    expect(rows.map((r) => r.status).sort()).toEqual(["done", "done", "pending", "pending", "pending"]);
+    for (const r of rows.filter((x) => x.status === "pending")) expect(r.claim, r.path).toBeNull();
+    const copied = rows.filter((r) => r.status === "done").reduce((n, r) => n + r.size, 0);
+    expect(done.run).toMatchObject({ filesDone: 2, filesFailed: 0, bytesDone: copied });
+    const d = await davDump(dst);
+    expect(files(d)).toHaveLength(2);
+    expect(temps(d)).toEqual([]);
   });
 
   it("4. job concurrency 1: one write at a time, streamed, in every batch step", async () => {
@@ -5025,7 +5258,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(files(await davDump(dst))).toHaveLength(finished.length);
   });
 
-  it("8. R21: batch:0 and batch:1 each need a retry: both run 6 wide and their retries 2, and the next ten clean batch steps run 2 (here every later one: the run has five; Task 5b's 5b.3 shows the width coming back); every file is copied once", LONGER, async () => {
+  it("8. R21: batch:0 and batch:1 each need a retry: both run 6 wide and their retries 1, and the next ten clean batch steps run 2 (here every later one: the run has five; Task 5b's 5b.3 shows the width coming back); every file is copied once", LONGER, async () => {
     expect(WIDE_RETRIES_ALLOWED).toBe(2);
     // Plan R21, revision 4: narrow for the next CLEAN_STEPS_TO_WIDEN clean steps, which batch:2–4 are within.
     expect(CLEAN_STEPS_TO_WIDEN).toBeGreaterThan(3);
@@ -5041,9 +5274,9 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(seen.writes.filter((w) => w.step === "batch:0~2" || w.step === "batch:1~2")).toHaveLength(2);
     expect(widths(lines)).toEqual([
       ["batch:0", 6],
-      ["batch:0~2", 2],
+      ["batch:0~2", 1],
       ["batch:1", 6],
-      ["batch:1~2", 2],
+      ["batch:1~2", 1],
       ["batch:2", 2],
       ["batch:3", 2],
       ["batch:4", 2],
@@ -5183,7 +5416,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     const { value: done, lines } = await linesOf(() => runJob(job));
     expect(widths(lines)).toEqual([
       ["batch:0", 6],
-      ["batch:0~2", 2],
+      ["batch:0~2", 1],
       ["batch:1", 6],
       ["batch:2", 6],
     ]);
@@ -5226,9 +5459,9 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     // Instance 1 starts from an empty list: wide again.
     expect(widths(lines)).toEqual([
       ["batch:0", 6],
-      ["batch:0~2", 2],
+      ["batch:0~2", 1],
       ["batch:1", 6],
-      ["batch:1~2", 2],
+      ["batch:1~2", 1],
       ["batch:2", 2],
       ["batch:0", 6],
       ["batch:1", 6],
@@ -5247,7 +5480,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(again.live?.s).toMatchObject({ files: 10, small: 0, wide: 2 });
   });
 
-  it("10. R21 counts a platform retry too: a first try that died runs narrow and says `late`; two such steps make the next ten clean steps narrow (here the rest of the run), one does not; a replay rebuilds it, and a result persisted without `late` counts as before", LONGER, async () => {
+  it("10. R21 counts a platform retry too: a first try that died runs one file at a time and says `late`; two such steps make the next ten clean steps narrow (here the rest of the run), one does not; a replay rebuilds it, and a result persisted without `late` counts as before", LONGER, async () => {
     // The first attempt of each named step fails in the engine before its body runs; the platform
     // retries it with ctx.attempt 2 (as in the scan-parallel Task 4 test of a crashed scan:0).
     const crash = (names: string[]) => async (m: InstanceModifier) => {
@@ -5263,7 +5496,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     const { value: one, lines: oneLines } = await linesOf(() => runJob(oneJob, undefined, undefined, crash(["batch:0"])));
     expectSucceeded(one, 100, oneTree.bytes);
     expect(widths(oneLines)).toEqual([
-      ["batch:0", 2],
+      ["batch:0", 1],
       ["batch:1", 6],
     ]);
     const oneResults = firstInstance(oneEvents).filter((e): e is Extract<Asked, { kind: "do" }> => e.kind === "do");
@@ -5285,8 +5518,8 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(await statusCount(done.runId, "done")).toBe(150);
     expect(await countEntries(env.DB, job)).toBe(150);
     expect(widths(lines)).toEqual([
-      ["batch:0", 2],
-      ["batch:1", 2],
+      ["batch:0", 1],
+      ["batch:1", 1],
       ["batch:2", 2],
     ]);
     const first = firstInstance(events);
@@ -5418,9 +5651,9 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     const { value: done, lines } = await linesOf(() => runJob(job));
     expect(widths(lines)).toEqual([
       ["batch:0", 6],
-      ["batch:0~2", 2],
+      ["batch:0~2", 1],
       ["batch:1", 6],
-      ["batch:1~2", 2],
+      ["batch:1~2", 1],
       ...stepsOf(2, 12, 2),
       ...stepsOf(12, 20, 6),
     ]);
@@ -5455,7 +5688,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     const aEvents = recordSteps();
     const { value: aDone, lines: aLines } = await linesOf(() => runJob(aJob, undefined, undefined, crash(["batch:0", "batch:1"])));
     expectSucceeded(aDone, 650, a.bytes);
-    expect(widths(aLines)).toEqual([...stepsOf(0, 12, 2), ["batch:12", 6]]);
+    expect(widths(aLines)).toEqual([...stepsOf(0, 2, 1), ...stepsOf(2, 12, 2), ["batch:12", 6]]);
     const aResults = doResults(aEvents);
     expect(aResults.find((e) => e.name === "batch:0")?.result).toMatchObject({ late: true });
     expect(aResults.find((e) => e.name === "batch:1")?.result).toMatchObject({ late: true });
@@ -5471,7 +5704,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     watch(b.sizes, { fail: once(["batch:9"]) });
     const { value: bDone, lines: bLines } = await linesOf(() => runJob(bJob, undefined, undefined, crash(["batch:0"])));
     expectSucceeded(bDone, 550, b.bytes);
-    expect(widths(bLines)).toEqual([["batch:0", 2], ...stepsOf(1, 10, 6), ["batch:9~2", 2], ["batch:10", 2]]);
+    expect(widths(bLines)).toEqual([["batch:0", 1], ...stepsOf(1, 10, 6), ["batch:9~2", 1], ["batch:10", 2]]);
 
     // batch:0 crashes (late), batch:10 needs a Workflow retry: eleven apart, so batch:11 is wide.
     __testing.reset();
@@ -5481,7 +5714,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     watch(cTree.sizes, { fail: once(["batch:10"]) });
     const { value: cDone, lines: cLines } = await linesOf(() => runJob(cJob, undefined, undefined, crash(["batch:0"])));
     expectSucceeded(cDone, 600, cTree.bytes);
-    expect(widths(cLines)).toEqual([["batch:0", 2], ...stepsOf(1, 11, 6), ["batch:10~2", 2], ["batch:11", 6]]);
+    expect(widths(cLines)).toEqual([["batch:0", 1], ...stepsOf(1, 11, 6), ["batch:10~2", 1], ["batch:11", 6]]);
 
     // batch:0 and batch:1 crash (late), then batch:5 crashes while the instance is narrow: it would
     // have been narrow anyway, so it is not `late` and counts clean; batch:12 is 6 again, as
@@ -5496,7 +5729,13 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
       runJob(dJob, undefined, undefined, crash(["batch:0", "batch:1", "batch:5"])),
     );
     expectSucceeded(dDone, 650, dTree.bytes);
-    expect(widths(dLines)).toEqual([...stepsOf(0, 12, 2), ["batch:12", 6]]);
+    expect(widths(dLines)).toEqual([
+      ...stepsOf(0, 2, 1),
+      ...stepsOf(2, 5, 2),
+      ["batch:5", 1],
+      ...stepsOf(6, 12, 2),
+      ["batch:12", 6],
+    ]);
     const dResults = doResults(dEvents);
     expect(dResults.find((e) => e.name === "batch:0")?.result).toMatchObject({ late: true });
     expect(dResults.find((e) => e.name === "batch:1")?.result).toMatchObject({ late: true });
@@ -5536,8 +5775,8 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(firsts).toEqual(Array.from({ length: 40 }, (_, i) => [`batch:${i}`, i % 12 < 2 ? 6 : 2]));
     const wideSteps = firsts.filter(([, w]) => w === 6).map(([s]) => String(s));
     expect([...failed]).toEqual(wideSteps);
-    // Each wide step was retried once, 2 wide and streamed (no write of a retry was buffered).
-    expect(widths(lines).filter(([s]) => !/^batch:\d+$/.test(String(s)))).toEqual(wideSteps.map((s) => [`${s}~2`, 2]));
+    // Each wide step was retried once, one file at a time and streamed (no write of a retry was buffered).
+    expect(widths(lines).filter(([s]) => !/^batch:\d+$/.test(String(s)))).toEqual(wideSteps.map((s) => [`${s}~2`, 1]));
     expect(seen.writes.filter((w) => w.ended && !/^batch:\d+$/.test(w.step))).toEqual([]);
   });
 
@@ -5572,9 +5811,9 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     expect(widths(lines)).toEqual([
       // Instance 0: two retried steps, then narrow until it continues.
       ["batch:0", 6],
-      ["batch:0~2", 2],
+      ["batch:0~2", 1],
       ["batch:1", 6],
-      ["batch:1~2", 2],
+      ["batch:1~2", 1],
       ["batch:2", 2],
       ["batch:3", 2],
       ["batch:4", 2],
@@ -5582,9 +5821,9 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
       // (batch:2) makes it narrow.
       ["batch:0", 6],
       ["batch:1", 6],
-      ["batch:1~2", 2],
+      ["batch:1~2", 1],
       ["batch:2", 6],
-      ["batch:2~2", 2],
+      ["batch:2~2", 1],
       ["batch:3", 2],
       ["batch:4", 2],
     ]);
@@ -5609,7 +5848,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
       const { value: done, lines } = await linesOf(() => runJob(job));
       const total = large.bytes + small.bytes;
       expectSucceeded(done, 22, total);
-      expect(widths(lines), tag).toEqual(failing ? [["batch:0", 6], ["batch:0~2", 2]] : [["batch:0", 6]]);
+      expect(widths(lines), tag).toEqual(failing ? [["batch:0", 6], ["batch:0~2", 1]] : [["batch:0", 6]]);
 
       const batchLines = lines.filter((l) => l.step.startsWith("batch:"));
       const sum = (what: string) => batchLines.reduce((n, l) => n + (l.s[what] ?? 0), 0);
@@ -5668,9 +5907,9 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     const { value: aDone, lines: aLines } = await linesOf(() => runJob(aJob, undefined, undefined, crash(["batch:0"])));
     expectSucceeded(aDone, 150, a.bytes);
     expect(widths(aLines)).toEqual([
-      ["batch:0", 2],
+      ["batch:0", 1],
       ["batch:1", 6],
-      ["batch:1~2", 2],
+      ["batch:1~2", 1],
       ["batch:2", 2],
     ]);
 
@@ -5683,8 +5922,8 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     const { value: bDone, lines: bLines } = await linesOf(() => runJob(bJob, undefined, undefined, crash(["batch:0"])));
     expectSucceeded(bDone, 150, b.bytes);
     expect(widths(bLines)).toEqual([
-      ["batch:0", 2],
-      ["batch:0~2", 2],
+      ["batch:0", 1],
+      ["batch:0~2", 1],
       ["batch:1", 6],
       ["batch:2", 6],
     ]);
@@ -5698,10 +5937,10 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     const { value: cDone, lines: cLines } = await linesOf(() => runJob(cJob, undefined, undefined, crash(["batch:0", "batch:1"])));
     expectSucceeded(cDone, 150, c.bytes);
     expect(widths(cLines)).toEqual([
-      ["batch:0", 2],
-      ["batch:0~2", 2],
-      ["batch:1", 2],
-      ["batch:1~2", 2],
+      ["batch:0", 1],
+      ["batch:0~2", 1],
+      ["batch:1", 1],
+      ["batch:1~2", 1],
       ["batch:2", 2],
     ]);
 
@@ -5747,7 +5986,7 @@ describe("(transfer speed, Task 3) the small lane: small files several at once o
     // batch:0 answered before it counted any file (no line with `files`).
     expect(widths(dLines)).toEqual([
       ["batch:1", 6],
-      ["batch:1~2", 2],
+      ["batch:1~2", 1],
       ["batch:2", 6],
       ["batch:3", 6],
     ]);

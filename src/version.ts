@@ -4,4 +4,4 @@
  * packages/crypto/package.json (test/worker/health.test.ts compares the three); the root
  * package.json is private and has no `version` field.
  */
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";

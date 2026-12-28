@@ -348,7 +348,7 @@ function checkRegistry(configured) {
 
 /** Packument URL for `name`; a scoped name keeps its `@` and escapes the `/` (`@img%2fsharp`). */
 function packumentUrl(registry, name) {
-  return `${registry}${name.replace("/", "%2f")}`;
+  return `${registry}${name.replaceAll("/", "%2f")}`;
 }
 
 const FETCH_TIMEOUT_MS = 30_000;

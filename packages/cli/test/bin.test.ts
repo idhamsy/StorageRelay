@@ -14,8 +14,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 //
 // beforeAll builds the two packages it runs (`tsc -b packages/crypto packages/cli`, incremental:
 // well under a second when dist is current) so the test never runs against a stale dist. It
-// never runs the root `npm run build`: its `vite build` empties dist/client, which the worker
-// test project serves as its assets directory while it starts. tsc -b trusts its .tsbuildinfo,
+// never runs the root `npm run build`: it empties dist/client and rewrites
+// src/ui/embedded.gen.ts, which the worker test project imports meanwhile. tsc -b trusts its .tsbuildinfo,
 // so if a dist folder was deleted by hand it rebuilds with --force (a few seconds).
 
 const execFileAsync = promisify(execFile);

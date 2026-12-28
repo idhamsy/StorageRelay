@@ -17,7 +17,9 @@ It runs entirely on your own Cloudflare account, with no server to operate.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/idhamsy/StorageRelay)
 
-**Status: version 0.1.0, beta.** Breaking changes are possible before 1.0
+[![Watch the StorageRelay video](docs/images/video-still.jpg)](https://storagerelay.com/how-it-works)
+
+**Status: version 0.1.1, beta.** Breaking changes are possible before 1.0
 ([CHANGELOG.md](CHANGELOG.md) says so when a release has one).
 
 ## Features
@@ -70,8 +72,8 @@ It runs entirely on your own Cloudflare account, with no server to operate.
   file sizes, the shape of the folder tree and the number of files.
 - **You trust your Cloudflare account and Cloudflare**: the Worker handles your files in plain
   form while it runs.
-- **Only one address gets in**: the app fails closed until Cloudflare Access and `ALLOWED_EMAILS`
-  are set ([Protect it with Cloudflare Access](docs/deploy.md#protect-it-with-cloudflare-access)).
+- **Only one address gets in**: the app fails closed until Cloudflare Access is on and
+  `ALLOWED_EMAILS` is set ([Protect it with Cloudflare Access](docs/deploy.md#protect-it-with-cloudflare-access)).
 
 What the app protects and what it does not: [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -103,7 +105,7 @@ All the limits: [Limits](docs/limits.md).
 | WebDAV | ✅ | ✅ | Koofr only |
 | SFTP | ✅ | ✅ | A hosted SFTP service and one OpenSSH server |
 | Google Drive | ✅ | ✅ | One backup to Cloudflare R2; small files as a destination |
-| OneDrive | ✅ | ❌ | Backups to Koofr, Dropbox and pCloud |
+| OneDrive | ✅ | ✅ | Backups to Koofr, Dropbox and pCloud; files up to 12 MiB as a destination |
 | Dropbox | ✅ | ✅ | One personal account |
 | pCloud | ✅ | ✅ | One account, US region |
 
@@ -126,8 +128,9 @@ tier is enough): see the [Requirements](docs/deploy.md#requirements).
 
 1. **Deploy**: create and save your `MASTER_KEY`, then use the button above or
    [deploy manually](docs/deploy.md#deploy).
-2. **Protect it**: put it behind Cloudflare Access and set the one address in `ALLOWED_EMAILS`;
-   until then the app shows "Setup required" ([steps](docs/deploy.md#protect-it-with-cloudflare-access)).
+2. **Protect it**: turn on Cloudflare Access with the scope **All traffic** and set the one
+   address in `ALLOWED_EMAILS`. With the button, you do both on the Deploy page. Until both are
+   in place the app shows "Setup required" ([steps](docs/deploy.md#protect-it-with-cloudflare-access)).
 3. **Connect two storages**: add a remote for each; [docs/providers.md](docs/providers.md) says
    what to enter.
 4. **Create a job**: run it, then run **Verify** ([Using StorageRelay](docs/using.md)).

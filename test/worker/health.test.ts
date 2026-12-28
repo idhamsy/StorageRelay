@@ -14,7 +14,7 @@ describe("GET /api/health", () => {
     const res = await exports.default.fetch(await authedRequest("http://example.com/api/health"));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toMatch(/^application\/json/);
-    expect(await res.json()).toEqual({ ok: true, version: "0.1.0" });
+    expect(await res.json()).toEqual({ ok: true, version: "0.1.1" });
   });
 
   it("VERSION equals the version of packages/cli/package.json and of packages/crypto/package.json", () => {

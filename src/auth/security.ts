@@ -29,7 +29,7 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 /**
  * Adds the security headers to every response, including error pages, the setup page, its
  * stylesheet (answered before the Access check, src/auth/access.ts, through this same wrapper)
- * and assets served by `env.ASSETS`. Register it first so it wraps the Access check and
+ * and the UI files (src/ui/serve.ts). Register it first so it wraps the Access check and
  * everything after it.
  */
 export function securityHeaders(): MiddlewareHandler<AppEnv> {
@@ -45,7 +45,7 @@ export function securityHeaders(): MiddlewareHandler<AppEnv> {
       // length, and with it the Content-Length of a download (src/api/browse.ts).
       apply(c.res.headers);
     } catch {
-      // Responses from fetch() or ASSETS can have immutable headers; copy before editing.
+      // A response from fetch() or Response.redirect() has immutable headers; copy before editing.
       const res = new Response(c.res.body, c.res);
       apply(res.headers);
       c.res = undefined;

@@ -29,7 +29,7 @@ text. See [CONTRIBUTING.md](CONTRIBUTING.md#dependencies).
 | [asn1](#asn1-026) | 0.2.6 | MIT | Worker (through ssh2) |
 | [aws4fetch](#aws4fetch-1020) | 1.0.20 | MIT | Worker |
 | [bcrypt-pbkdf](#bcrypt-pbkdf-102) | 1.0.2 | BSD-3-Clause | Worker (through ssh2) |
-| [hono](#hono-41316) | 4.13.16 | MIT | Worker |
+| [hono](#hono-41326) | 4.13.26 | MIT | Worker |
 | [jose](#jose-6213) | 6.2.13 | MIT | Worker |
 | [react](#react-19110) | 19.1.10 | MIT | Web UI |
 | [react-dom](#react-dom-19110) | 19.1.10 | MIT | Web UI |
@@ -170,7 +170,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## hono 4.13.16
+## hono 4.13.26
 
 - Licence: MIT
 - Source: [https://github.com/honojs/hono](https://github.com/honojs/hono)

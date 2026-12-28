@@ -1943,7 +1943,7 @@ describe("small files read 6 at a time from SFTP (speed plan 2026-12-18, Task 5)
     expect(tempFiles(out)).toEqual([]);
   });
 
-  it("the connection is lost on a READ while six files are in flight: batch:0 (6 wide) answers a retry, batch:0~2 runs narrow (the job's 2) and copies every file", async () => {
+  it("the connection is lost on a READ while six files are in flight: batch:0 (6 wide) answers a retry, batch:0~2 runs one file at a time and copies every file", async () => {
     const src = await sftpSide("w6-drop-src");
     const total = await seedSmall(src, 30, 5200);
     const s3 = await s3Side("w6-drop-s3");
@@ -1954,8 +1954,8 @@ describe("small files read 6 at a time from SFTP (speed plan 2026-12-18, Task 5)
     const done = await runJob(job, ["batch:0~2"]);
     expectSucceeded(done, 30, total);
     expect(lane(timings, "batch:0")[2]).toBe(6);
-    // The retry takes over what the first attempt left (not the files it finished): no small lane, 2 at a time.
-    expect(lane(timings, "batch:0~2").slice(1)).toEqual([0, 2]);
+    // The retry takes over what the first attempt left (not the files it finished): no small lane, one at a time.
+    expect(lane(timings, "batch:0~2").slice(1)).toEqual([0, 1]);
     expect(timings.has("batch:0~3")).toBe(false);
     await sameBytesOnS3(src, s3);
   });

@@ -42,7 +42,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      # Builds the crypto and CLI packages and the web UI (dist/client).
+      # Builds the crypto and CLI packages and the web UI (dist/client), and embeds the UI in the
+      # Worker (src/ui/embedded.gen.ts).
       - run: npm run build
       # Bundles the Worker exactly as a deploy would (no Cloudflare account needed) and checks
       # that no test fake ended up in it, and that the only npm packages inside are the runtime
@@ -53,6 +54,13 @@ jobs:
       # "alias"); nan is installed as inert source and never loaded.
       - run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-bundle"
       - run: test -f "$RUNNER_TEMP/worker-bundle/index.js" && ! grep -l -e fake-s3 -e fake-webdav -e fake-sftp "$RUNNER_TEMP/worker-bundle/index.js"
+      # The bundle carries the built web UI, not the stub that type checking and the tests make do
+      # with: the page's root element is in it (its quotes may be escaped) and the flag is true.
+      - name: The web UI is in the bundle
+        run: |
+          grep -qE 'id=\\?"root\\?"' "$RUNNER_TEMP/worker-bundle/index.js"
+          grep -qE '\bUI_BUILT = true;' "$RUNNER_TEMP/worker-bundle/index.js"
+          if grep -qE '\bUI_BUILT = false;' "$RUNNER_TEMP/worker-bundle/index.js"; then echo "the bundle holds the stub, not the web UI"; exit 1; fi
       - name: Bundled npm packages are exactly asn1, aws4fetch, bcrypt-pbkdf, hono, jose, safer-buffer, ssh2, tweetnacl (plus the two vendor/ stubs)
         run: |
           node -e '
